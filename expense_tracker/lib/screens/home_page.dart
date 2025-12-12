@@ -5,7 +5,9 @@ import '../providers/expense_provider.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
+
 import 'add_expense_page.dart';
+import 'monthly_profile_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -123,6 +125,17 @@ class _HomePageState extends State<HomePage> {
                     monthlySegments: provider.getMonthlyChartSegments(
                       selectedDate.year,
                     ),
+                    onMonthProfileTap: (month) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => MonthlyProfilePage(
+                            month: month,
+                            year: selectedDate.year,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),

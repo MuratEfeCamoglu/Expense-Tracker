@@ -3,8 +3,13 @@ import 'package:flutter/material.dart';
 
 class ExpenseChart extends StatelessWidget {
   final Map<int, List<Map<String, dynamic>>> monthlySegments;
+  final Function(int month)? onMonthProfileTap;
 
-  const ExpenseChart({super.key, required this.monthlySegments});
+  const ExpenseChart({
+    super.key,
+    required this.monthlySegments,
+    this.onMonthProfileTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +27,7 @@ class ExpenseChart extends StatelessWidget {
     if (maxY == 0) maxY = 100;
 
     return SizedBox(
-      height: 200,
+      height: 250, // Increased height for buttons
       child: BarChart(
         BarChartData(
           maxY: maxY * 1.2,
@@ -57,6 +62,7 @@ class ExpenseChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
+                reservedSize: 60,
                 getTitlesWidget: (value, meta) {
                   const style = TextStyle(
                     color: Colors.grey,
@@ -81,7 +87,38 @@ class ExpenseChart extends StatelessWidget {
                   if (index >= 0 && index < 12) {
                     return SideTitleWidget(
                       axisSide: meta.axisSide,
-                      child: Text(labels[index], style: style),
+                      space: 4,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(labels[index], style: style),
+                          const SizedBox(height: 2),
+                          InkWell(
+                            onTap: () {
+                              if (onMonthProfileTap != null) {
+                                onMonthProfileTap!(index + 1);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: isDarkMode
+                                    ? Colors.grey[800]
+                                    : Colors.grey[200],
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Icons.remove_red_eye,
+                                size: 14,
+                                color: isDarkMode
+                                    ? Colors.white70
+                                    : Colors.black54,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     );
                   }
                   return const SizedBox.shrink();
@@ -93,12 +130,10 @@ class ExpenseChart extends StatelessWidget {
             final month = index + 1;
             final segments = monthlySegments[month] ?? [];
 
-            // Calculate total for background rod reference (though we use MaxY)
-            // Create stack items
+            // Stack items
             List<BarChartRodStackItem> stackItems = [];
             double currentY = 0;
 
-            // Sort segments by amount descending for better visual or just iterate
             for (var segment in segments) {
               final amount = segment['amount'] as double;
               final colorValue = segment['color'] as int;
@@ -114,12 +149,11 @@ class ExpenseChart extends StatelessWidget {
               x: month,
               barRods: [
                 BarChartRodData(
-                  toY: currentY, // Total height
+                  toY: currentY,
                   width: 16,
                   borderRadius: BorderRadius.circular(4),
                   rodStackItems: stackItems,
-                  color: Colors
-                      .transparent, // Base color transparent as stack covers it
+                  color: Colors.transparent,
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: maxY * 1.2,
