@@ -12,7 +12,7 @@ class ExpenseDatabase {
   Future<Database> get database async {
     if (_database != null) return _database!;
 
-    _database = await _initDB('expenses.db');
+    _database = await _initDB('expenses_v4.db');
     return _database!;
   }
 
@@ -20,22 +20,48 @@ class ExpenseDatabase {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    return await openDatabase(path, version: 1, onCreate: _createDB);
+    // Increment version to force upgrade/recreate
+    return await openDatabase(
+      path,
+      version: 3,
+      onCreate: _createDB,
+      onUpgrade: _onUpgrade,
+    );
   }
 
   Future _createDB(Database db, int version) async {
     const idType = 'INTEGER PRIMARY KEY AUTOINCREMENT';
     const textType = 'TEXT NOT NULL';
     const realType = 'REAL NOT NULL';
+    const intType = 'INTEGER NOT NULL';
 
     await db.execute('''
 CREATE TABLE expenses ( 
   id $idType, 
   category $textType,
   amount $realType,
-  date $textType
+  date $textType,
+  color $intType,
+  month $intType,
+  year $intType
   )
 ''');
+  }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute(
+        'ALTER TABLE expenses ADD COLUMN color INTEGER DEFAULT 0xFF000000',
+      );
+    }
+    if (oldVersion < 3) {
+      await db.execute(
+        'ALTER TABLE expenses ADD COLUMN month INTEGER DEFAULT 0',
+      );
+      await db.execute(
+        'ALTER TABLE expenses ADD COLUMN year INTEGER DEFAULT 0',
+      );
+    }
   }
 
   Future<Expense> create(Expense expense) async {
@@ -55,7 +81,7 @@ CREATE TABLE expenses (
 
     final maps = await db.query(
       'expenses',
-      columns: ['id', 'category', 'amount', 'date'],
+      columns: ['id', 'category', 'amount', 'date', 'color', 'month', 'year'],
       where: 'id = ?',
       whereArgs: [id],
     );

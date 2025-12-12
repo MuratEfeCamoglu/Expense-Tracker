@@ -3,12 +3,14 @@ class Expense {
   final String category;
   final double amount;
   final DateTime date;
+  final int color; // Store color as ARGB integer
 
   Expense({
     this.id,
     required this.category,
     required this.amount,
     required this.date,
+    this.color = 0xFF000000, // Default black
   });
 
   Map<String, dynamic> toMap() {
@@ -17,6 +19,9 @@ class Expense {
       'category': category,
       'amount': amount,
       'date': date.toIso8601String(),
+      'color': color,
+      'month': date.month,
+      'year': date.year,
     };
   }
 
@@ -26,6 +31,7 @@ class Expense {
       category: map['category'],
       amount: map['amount'],
       date: DateTime.parse(map['date']),
+      color: map['color'] ?? 0xFF000000,
     );
   }
 }

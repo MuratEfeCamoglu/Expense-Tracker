@@ -1,22 +1,70 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
 
 class ExpenseProvider with ChangeNotifier {
   List<Expense> _expenses = [];
   bool _isLoading = false;
+  ThemeMode _themeMode = ThemeMode.system;
+  DateTime _selectedDate = DateTime.now();
 
   List<Expense> get expenses => _expenses;
   bool get isLoading => _isLoading;
+  ThemeMode get themeMode => _themeMode;
+  DateTime get selectedDate => _selectedDate;
+
+  ExpenseProvider() {
+    _loadTheme();
+  }
+
+  Future<void> _loadTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    final isDark = prefs.getBool('isDarkMode');
+    if (isDark != null) {
+      _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+      notifyListeners();
+    }
+  }
+
+  Future<void> toggleTheme(bool isDark) async {
+    _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isDarkMode', isDark);
+    notifyListeners();
+  }
+
+  void updateSelectedMonth(DateTime date) {
+    _selectedDate = date;
+    notifyListeners();
+  }
 
   Future<void> loadExpenses() async {
     _isLoading = true;
     notifyListeners();
 
-    _expenses = await ExpenseDatabase.instance.readAllExpenses();
+    try {
+      _expenses = await ExpenseDatabase.instance.readAllExpenses();
+      debugPrint('Loaded ${_expenses.length} expenses');
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading expenses: $e');
+      _expenses = []; // Fallback to empty list or handle error
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
 
-    _isLoading = false;
-    notifyListeners();
+  // Get expenses for the selected month
+  List<Expense> get currentMonthExpenses {
+    return _expenses
+        .where(
+          (e) =>
+              e.date.month == _selectedDate.month &&
+              e.date.year == _selectedDate.year,
+        )
+        .toList();
   }
 
   Future<void> addExpense(Expense expense) async {
@@ -45,6 +93,28 @@ class ExpenseProvider with ChangeNotifier {
   double getTotalForMonth(int month, int year) {
     var monthlyExpenses = getExpensesByMonth(month, year);
     return monthlyExpenses.fold(0, (sum, item) => sum + item.amount);
+  }
+
+  // Get broken down data for the chart (grouped by color per month)
+  Map<int, List<Map<String, dynamic>>> getMonthlyChartSegments(int year) {
+    Map<int, List<Map<String, dynamic>>> segments = {};
+
+    for (int month = 1; month <= 12; month++) {
+      final monthlyExpenses = getExpensesByMonth(month, year);
+
+      // Group by color
+      final Map<int, double> colorTotals = {};
+      for (var expense in monthlyExpenses) {
+        final color = expense.color;
+        colorTotals[color] = (colorTotals[color] ?? 0) + expense.amount;
+      }
+
+      // Convert to list of segments
+      segments[month] = colorTotals.entries
+          .map((entry) => {'color': entry.key, 'amount': entry.value})
+          .toList();
+    }
+    return segments;
   }
 
   // Get data for the chart (last 6 months or current year)

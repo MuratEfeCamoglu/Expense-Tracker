@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../screens/settings_page.dart';
 
 class CustomDrawer extends StatelessWidget {
   const CustomDrawer({super.key});
@@ -46,7 +47,10 @@ class CustomDrawer extends StatelessWidget {
             title: const Text('S E T T I N G S'),
             onTap: () {
               Navigator.pop(context);
-              // Navigate to settings if implemented
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const SettingsPage()),
+              );
             },
           ),
         ],

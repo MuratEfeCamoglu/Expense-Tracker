@@ -2,32 +2,47 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 class ExpenseChart extends StatelessWidget {
-  final Map<int, double> monthlyTotals;
+  final Map<int, List<Map<String, dynamic>>> monthlySegments;
 
-  const ExpenseChart({super.key, required this.monthlyTotals});
+  const ExpenseChart({super.key, required this.monthlySegments});
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final barColor = isDarkMode ? Colors.white : Colors.grey[800];
-    final activeBarColor = isDarkMode ? Colors.grey[400] : Colors.black;
-    final currentMonth = DateTime.now().month;
 
     // Find max value for Y-axis normalization
     double maxY = 0;
-    monthlyTotals.forEach((key, value) {
-      if (value > maxY) maxY = value;
+    monthlySegments.forEach((month, segments) {
+      double total = segments.fold(
+        0,
+        (sum, item) => sum + (item['amount'] as double),
+      );
+      if (total > maxY) maxY = total;
     });
-    if (maxY == 0) maxY = 100; // Default if empty
+    if (maxY == 0) maxY = 100;
 
     return SizedBox(
       height: 200,
       child: BarChart(
         BarChartData(
-          maxY: maxY * 1.2, // Add some headroom
+          maxY: maxY * 1.2,
           minY: 0,
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => Colors.blueGrey,
+              getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                return BarTooltipItem(
+                  '\$${rod.toY.toStringAsFixed(0)}',
+                  const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                );
+              },
+            ),
+          ),
           titlesData: FlTitlesData(
             show: true,
             topTitles: const AxisTitles(
@@ -48,66 +63,63 @@ class ExpenseChart extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   );
-                  String text;
-                  switch (value.toInt()) {
-                    case 1:
-                      text = 'J';
-                      break;
-                    case 2:
-                      text = 'F';
-                      break;
-                    case 3:
-                      text = 'M';
-                      break;
-                    case 4:
-                      text = 'A';
-                      break;
-                    case 5:
-                      text = 'M';
-                      break;
-                    case 6:
-                      text = 'J';
-                      break;
-                    case 7:
-                      text = 'J';
-                      break;
-                    case 8:
-                      text = 'A';
-                      break;
-                    case 9:
-                      text = 'S';
-                      break;
-                    case 10:
-                      text = 'O';
-                      break;
-                    case 11:
-                      text = 'N';
-                      break;
-                    case 12:
-                      text = 'D';
-                      break;
-                    default:
-                      return Container();
+                  const labels = [
+                    'J',
+                    'F',
+                    'M',
+                    'A',
+                    'M',
+                    'J',
+                    'J',
+                    'A',
+                    'S',
+                    'O',
+                    'N',
+                    'D',
+                  ];
+                  final index = value.toInt() - 1;
+                  if (index >= 0 && index < 12) {
+                    return SideTitleWidget(
+                      axisSide: meta.axisSide,
+                      child: Text(labels[index], style: style),
+                    );
                   }
-                  return SideTitleWidget(
-                    axisSide: meta.axisSide,
-                    child: Text(text, style: style),
-                  );
+                  return const SizedBox.shrink();
                 },
               ),
             ),
           ),
           barGroups: List.generate(12, (index) {
-            int month = index + 1;
-            double amount = monthlyTotals[month] ?? 0;
+            final month = index + 1;
+            final segments = monthlySegments[month] ?? [];
+
+            // Calculate total for background rod reference (though we use MaxY)
+            // Create stack items
+            List<BarChartRodStackItem> stackItems = [];
+            double currentY = 0;
+
+            // Sort segments by amount descending for better visual or just iterate
+            for (var segment in segments) {
+              final amount = segment['amount'] as double;
+              final colorValue = segment['color'] as int;
+              final color = Color(colorValue);
+
+              stackItems.add(
+                BarChartRodStackItem(currentY, currentY + amount, color),
+              );
+              currentY += amount;
+            }
+
             return BarChartGroupData(
               x: month,
               barRods: [
                 BarChartRodData(
-                  toY: amount,
-                  color: month == currentMonth ? activeBarColor : barColor,
+                  toY: currentY, // Total height
                   width: 16,
                   borderRadius: BorderRadius.circular(4),
+                  rodStackItems: stackItems,
+                  color: Colors
+                      .transparent, // Base color transparent as stack covers it
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: maxY * 1.2,

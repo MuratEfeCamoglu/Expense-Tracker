@@ -21,16 +21,13 @@ class _HomePageState extends State<HomePage> {
       drawer: const CustomDrawer(),
       body: Consumer<ExpenseProvider>(
         builder: (context, provider, child) {
-          final currentMonth = DateTime.now().month;
-          final currentYear = DateTime.now().year;
-          final total = provider.getTotalForMonth(currentMonth, currentYear);
-          final monthlyExpenses = provider.getExpensesByMonth(
-            currentMonth,
-            currentYear,
-          );
+          final selectedDate = provider.selectedDate;
+          final expenses = provider.currentMonthExpenses;
 
           // Sort by date desc
-          monthlyExpenses.sort((a, b) => b.date.compareTo(a.date));
+          expenses.sort((a, b) => b.date.compareTo(a.date));
+
+          double total = expenses.fold(0, (sum, item) => sum + item.amount);
 
           return CustomScrollView(
             slivers: [
@@ -59,28 +56,73 @@ class _HomePageState extends State<HomePage> {
                             context,
                           ).appBarTheme.titleTextStyle?.color,
                           fontWeight: FontWeight.bold,
-                          fontSize:
-                              24, // Keep it relatively small for the appbar title
+                          fontSize: 24,
                         ),
                       ),
-                      Text(
-                        DateFormat('MMM').format(DateTime.now()).toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          letterSpacing: 1.5,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: () {
+                              final prevMonth = DateTime(
+                                selectedDate.year,
+                                selectedDate.month - 1,
+                              );
+                              provider.updateSelectedMonth(prevMonth);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Icon(
+                                Icons.chevron_left,
+                                size: 24,
+                                color: Theme.of(context).iconTheme.color,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            DateFormat(
+                              'MMM yyyy',
+                            ).format(selectedDate).toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.5,
+                              color: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.color,
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () {
+                              final nextMonth = DateTime(
+                                selectedDate.year,
+                                selectedDate.month + 1,
+                              );
+                              provider.updateSelectedMonth(nextMonth);
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Icon(
+                                Icons.chevron_right,
+                                size: 24,
+                                color: Theme.of(context).iconTheme.color,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ),
 
-              // Chart Section
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),
                   child: ExpenseChart(
-                    monthlyTotals: provider.getMonthlyTotals(currentYear),
+                    monthlySegments: provider.getMonthlyChartSegments(
+                      selectedDate.year,
+                    ),
                   ),
                 ),
               ),
@@ -90,14 +132,14 @@ class _HomePageState extends State<HomePage> {
                 const SliverFillRemaining(
                   child: Center(child: CircularProgressIndicator()),
                 )
-              else if (monthlyExpenses.isEmpty)
+              else if (expenses.isEmpty)
                 const SliverFillRemaining(
                   child: Center(child: Text('No expenses this month')),
                 )
               else
                 SliverList(
                   delegate: SliverChildBuilderDelegate((context, index) {
-                    final expense = monthlyExpenses[index];
+                    final expense = expenses[index];
                     return ExpenseItem(
                       expense: expense,
                       onDelete: (context) =>
@@ -112,22 +154,27 @@ class _HomePageState extends State<HomePage> {
                         );
                       },
                     );
-                  }, childCount: monthlyExpenses.length),
+                  }, childCount: expenses.length),
                 ),
             ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const AddExpensePage()),
-          );
-        },
-        backgroundColor: Colors.black,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white),
+      floatingActionButton: Consumer<ExpenseProvider>(
+        builder: (context, provider, child) => FloatingActionButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) =>
+                    AddExpensePage(initialDate: provider.selectedDate),
+              ),
+            );
+          },
+          backgroundColor: Colors.black,
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );

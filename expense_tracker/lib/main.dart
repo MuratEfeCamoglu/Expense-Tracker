@@ -12,6 +12,7 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
@@ -19,53 +20,54 @@ class MyApp extends StatelessWidget {
           create: (_) => ExpenseProvider()..loadExpenses(),
         ),
       ],
-      child: MaterialApp(
-        title: 'Expense Tracker',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.black,
-            brightness: Brightness.light,
-          ),
-          scaffoldBackgroundColor: const Color(
-            0xFFF2F2F7,
-          ), // Light gray background
-          useMaterial3: true,
-          textTheme: GoogleFonts.interTextTheme(),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: IconThemeData(color: Colors.black),
-            titleTextStyle: TextStyle(
-              color: Colors.black,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+      child: Consumer<ExpenseProvider>(
+        builder: (context, provider, child) {
+          return MaterialApp(
+            title: 'Expense Tracker',
+            debugShowCheckedModeBanner: false,
+            // ... (rest of theme config is fine, just changing the wrapper and themeMode)
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: Colors.black,
+                brightness: Brightness.light,
+              ),
+              scaffoldBackgroundColor: const Color(0xFFF2F2F7),
+              useMaterial3: true,
+              textTheme: GoogleFonts.interTextTheme(),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                iconTheme: IconThemeData(color: Colors.black),
+                titleTextStyle: TextStyle(
+                  color: Colors.black,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.white,
-            brightness: Brightness.dark,
-          ),
-          scaffoldBackgroundColor: const Color(
-            0xFF1C1C1E,
-          ), // Dark gray background
-          useMaterial3: true,
-          textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            iconTheme: IconThemeData(color: Colors.white),
-            titleTextStyle: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+            darkTheme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: Colors.white,
+                brightness: Brightness.dark,
+              ),
+              scaffoldBackgroundColor: const Color(0xFF1C1C1E),
+              useMaterial3: true,
+              textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                iconTheme: IconThemeData(color: Colors.white),
+                titleTextStyle: TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
-        ),
-        themeMode: ThemeMode.system, // Or handle manual toggle later
-        home: const HomePage(),
+            themeMode: provider.themeMode,
+            home: const HomePage(),
+          );
+        },
       ),
     );
   }
