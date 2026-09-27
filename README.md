@@ -1,50 +1,108 @@
-# 📊 Flutter Expense Tracker
+<p align="center">
+  <img src="expense_tracker/assets/icon/icon.png" alt="Expense Tracker simgesi" width="96" style="border-radius: 22px;" />
+</p>
 
-Bu proje, **Flutter** ve **SQLite (sqflite)** kullanılarak geliştirilmiş, kullanıcıların günlük harcamalarını takip etmelerine ve bütçelerini yönetmelerine olanak tanıyan modern bir harcama takip uygulamasıdır.
+<h1 align="center">Expense Tracker</h1>
+
+<p align="center">
+  Harcamalarınızı kategori ve renklerle takip eden, aylık dağılımı grafiklerle gösteren sade bir Flutter uygulaması.<br/>
+  Tüm veriler cihazda saklanır; internet bağlantısı gerekmez.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home_light.png" alt="Ana ekran (açık tema)" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/monthly_profile.png" alt="Aylık harcama profili" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/home_dark.png" alt="Ana ekran (koyu tema)" width="240" />
+</p>
 
 ## ✨ Özellikler
 
-* **Harcama Yönetimi:** Yeni harcamalar ekleyebilir, mevcut harcamaları düzenleyebilir veya silebilirsiniz.
-* **Kategorizasyon:** Harcamalarınızı türlerine göre ayırarak daha iyi bir genel bakış elde edebilirsiniz.
-* **Grafiksel Analiz:** Harcamalarınızı aylık bazda grafikler (bar chart) üzerinden görselleştirebilirsiniz.
-* **Yerel Veri Depolama:** **SQLite** (sqflite) sayesinde verileriniz cihazınızda güvenle saklanır.
-* **Profil ve Ayarlar:** Aylık bütçe özeti ve uygulama ayarlarını yönetebileceğiniz özel sayfalar.
-* **Dinamik Tema:** Kullanıcı dostu ve modern bir arayüz tasarımı.
+### 📅 Aylık özet ve yıllık grafik
+Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Aylık profile geçmek için her ayın altındaki 👁 düğmesine dokunulur.
+
+### 🥧 Aylık harcama profili
+Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
+
+### ➕ Harcama ekleme ve düzenleme
+Her harcamanın bir tutarı, serbestçe yazılan bir kategori adı, bir kategori rengi ve bir tarihi vardır. Listedeki bir harcamayı sola kaydırarak **düzenleyebilir** ✏️ ya da **silebilirsiniz** 🗑️.
+
+### 🌗 Açık ve koyu tema
+Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden açıldığında da korunur.
+
+<p align="center">
+  <img src="docs/screenshots/add_expense.png" alt="Harcama ekleme ekranı" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/drawer.png" alt="Yan menü" width="240" />
+</p>
 
 ## 🛠️ Kullanılan Teknolojiler
 
-* **Framework:** [Flutter](https://flutter.dev/)
-* **Dil:** [Dart](https://dart.dev/)
-* **Veritabanı:** [sqflite](https://pub.dev/packages/sqflite) (SQLite tabanlı yerel depolama)
-* **State Management:** [Provider](https://pub.dev/packages/provider)
-* **Grafikler:** [fl_chart](https://pub.dev/packages/fl_chart)
+| Alan | Paket |
+| --- | --- |
+| Framework | [Flutter](https://flutter.dev/) / [Dart](https://dart.dev/) |
+| Veritabanı | [sqflite](https://pub.dev/packages/sqflite) (cihazda SQLite) |
+| Durum yönetimi | [provider](https://pub.dev/packages/provider) |
+| Grafikler | [fl_chart](https://pub.dev/packages/fl_chart) |
+| Kaydırma aksiyonları | [flutter_slidable](https://pub.dev/packages/flutter_slidable) |
+| Renk seçici | [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) |
+| Tema tercihi | [shared_preferences](https://pub.dev/packages/shared_preferences) |
+| Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
 
 ## 📂 Proje Yapısı
 
-Uygulamanın kaynak kodları `lib/` klasörü altında şu şekilde organize edilmiştir:
-* `database/`: SQLite veritabanı yapılandırması ve CRUD işlemleri (`expense_database.dart`).
-* `models/`: Harcama veri modelleri (`expense.dart`).
-* `providers/`: Uygulama durum yönetimi (state management) mantığı (`expense_provider.dart`).
-* `screens/`: Uygulamanın sayfaları (Ana Sayfa, Harcama Ekleme, Ayarlar, Aylık Profil).
-* `widgets/`: Özel grafikler, çekmece (drawer) ve liste öğeleri gibi tekrar kullanılabilir bileşenler.
+```
+expense_tracker/lib/
+├── main.dart                  # Uygulama girişi, açık/koyu tema tanımları
+├── database/
+│   └── expense_database.dart  # SQLite tablo yapısı ve CRUD işlemleri
+├── models/
+│   └── expense.dart           # Harcama modeli
+├── providers/
+│   └── expense_provider.dart  # Durum yönetimi, aylık toplamlar, grafik verisi
+├── screens/
+│   ├── home_page.dart             # Ana ekran: aylık toplam, yıllık grafik, liste
+│   ├── monthly_profile_page.dart  # Pasta grafik ve sıralanabilir kategori listesi
+│   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
+│   └── settings_page.dart         # Tema ayarı
+└── widgets/
+    ├── expense_chart.dart     # Yığılmış aylık bar grafik
+    ├── expense_item.dart      # Kaydırılabilir harcama kartı
+    └── custom_drawer.dart     # Yan menü
+```
 
 ## 🚀 Kurulum ve Çalıştırma
 
-1.  Sisteminizde Flutter SDK'nın kurulu olduğundan emin olun.
-2.  Projeyi klonlayın veya indirin.
-3.  Terminalde proje dizinine gidin ve bağımlılıkları yükleyin:
-    ```bash
-    flutter pub get
-    ```
-4.  Uygulamayı başlatın:
-    ```bash
-    flutter run
-    ```
-5.  Android release APK almak için:
-    ```bash
-    flutter build apk --release
-    ```
+Flutter SDK'nın kurulu olması gerekir. Tüm komutlar `expense_tracker/` klasöründe çalıştırılır.
+
+```bash
+cd expense_tracker
+flutter pub get      # bağımlılıkları yükle
+flutter run          # bağlı cihazda veya emülatörde çalıştır
+flutter test         # testleri çalıştır
+```
+
+Android release APK almak için:
+
+```bash
+flutter build apk --release
+# çıktı: build/app/outputs/flutter-apk/app-release.apk
+```
+
+Cihazdaki verileri silmeden güncellemek için APK'yı `adb install -r` ile kurun. `flutter install` önce uygulamayı kaldırdığı için cihazdaki kayıtları siler.
+
+## 🖼️ Ekran Görüntülerini Yenileme
+
+README'deki görüntüler cihaz kullanılmadan, örnek verilerle bilgisayarda üretilir:
+
+```bash
+cd expense_tracker
+flutter test screenshots/readme_screenshots_test.dart
+```
+
+Görüntüler `docs/screenshots/` klasörüne yazılır. Uygulama simgesini değiştirmek için `expense_tracker/assets/icon/` içindeki görselleri güncelleyip `dart run flutter_launcher_icons` komutunu çalıştırın.
 
 ## 📄 Lisans
 
-Bu proje Murat Efe Çamoğlu tarafından geliştirilmiştir.
+Bu proje Murat Efe Çamoğlu tarafından geliştirilmiştir. Inter yazı tipi [SIL Open Font License](expense_tracker/google_fonts/OFL.txt) ile lisanslıdır.

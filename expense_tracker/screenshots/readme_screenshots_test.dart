@@ -1,0 +1,157 @@
+// Renders the README screenshots with demo data, without touching a device.
+//
+// Run from the expense_tracker folder:
+//   flutter test screenshots/readme_screenshots_test.dart
+//
+// Images are written to ../docs/screenshots/.
+
+// This file lives outside test/ so it doesn't run with the regular suite.
+// ignore_for_file: invalid_use_of_visible_for_testing_member
+
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' show ImageByteFormat;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:expense_tracker/database/expense_database.dart';
+import 'package:expense_tracker/main.dart';
+import 'package:expense_tracker/models/expense.dart';
+
+const _outDir = '../docs/screenshots';
+// Matches a 1080x2400 phone at 2.75 device pixel ratio.
+const _physicalSize = Size(1080, 2400);
+const _dpr = 2.75;
+// Screenshots are saved at half resolution to keep the repo small.
+const _outputScale = 0.5;
+
+const _categories = {
+  'Rent': (0xFF2196F3, 900.0, 900.0, 1),
+  'Groceries': (0xFF4CAF50, 40.0, 120.0, 4),
+  'Dining': (0xFFFF9800, 15.0, 60.0, 4),
+  'Transport': (0xFF9C27B0, 10.0, 45.0, 3),
+  'Entertainment': (0xFFF44336, 12.0, 80.0, 2),
+  'Utilities': (0xFF009688, 60.0, 140.0, 1),
+};
+
+Future<void> _seedDemoData() async {
+  final dbPath = await databaseFactory.getDatabasesPath();
+  await databaseFactory.deleteDatabase('$dbPath/expenses_v4.db');
+
+  final random = Random(4);
+  final now = DateTime.now();
+  for (var month = 1; month <= now.month; month++) {
+    final scale = 0.7 + random.nextDouble() * 0.5;
+    for (final entry in _categories.entries) {
+      final (color, low, high, perMonth) = entry.value;
+      for (var i = 0; i < perMonth; i++) {
+        final amount = low == high
+            ? low
+            : ((low + random.nextDouble() * (high - low)) * scale * 100)
+                      .roundToDouble() /
+                  100;
+        await ExpenseDatabase.instance.create(
+          Expense(
+            category: entry.key,
+            amount: amount,
+            date: DateTime(now.year, month, 1 + random.nextInt(27)),
+            color: color,
+          ),
+        );
+      }
+    }
+  }
+}
+
+Future<void> _loadMaterialIcons() async {
+  final flutterRoot =
+      Platform.environment['FLUTTER_ROOT'] ??
+      File(Platform.resolvedExecutable).parent.parent.parent.parent.path;
+  final font = File(
+    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  final loader = FontLoader('MaterialIcons')
+    ..addFont(font.readAsBytes().then((b) => ByteData.view(b.buffer)));
+  await loader.load();
+}
+
+Future<void> _pumpApp(WidgetTester tester, {bool dark = false}) async {
+  SharedPreferences.setMockInitialValues({'isDarkMode': dark});
+  tester.view.physicalSize = _physicalSize;
+  tester.view.devicePixelRatio = _dpr;
+  tester.view.padding = const FakeViewPadding(top: 24 * _dpr);
+  addTearDown(tester.view.reset);
+
+  await tester.runAsync(() async {
+    await tester.pumpWidget(const MyApp());
+    // Let sqflite and the bundled fonts finish loading in real time.
+    await Future<void>.delayed(const Duration(seconds: 1));
+  });
+  await tester.pumpAndSettle();
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  await tester.pumpAndSettle();
+  await tester.runAsync(() async {
+    final layer =
+        tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final image = await layer.toImage(
+      Offset.zero & _physicalSize,
+      pixelRatio: _outputScale,
+    );
+    final bytes = await image.toByteData(format: ImageByteFormat.png);
+    final file = File('$_outDir/$name.png');
+    await file.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+  });
+}
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    GoogleFonts.config.allowRuntimeFetching = false;
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    await _loadMaterialIcons();
+    await _seedDemoData();
+  });
+
+  testWidgets('home light', (tester) async {
+    await _pumpApp(tester);
+    await _capture(tester, 'home_light');
+  });
+
+  testWidgets('home dark', (tester) async {
+    await _pumpApp(tester, dark: true);
+    await _capture(tester, 'home_dark');
+  });
+
+  testWidgets('monthly profile', (tester) async {
+    await _pumpApp(tester);
+    final month = DateTime.now().month;
+    await tester.tap(find.byIcon(Icons.remove_red_eye).at(month - 1));
+    await _capture(tester, 'monthly_profile');
+  });
+
+  testWidgets('add expense', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '42.50');
+    await tester.enterText(find.byType(TextField).at(1), 'Groceries');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _capture(tester, 'add_expense');
+  });
+
+  testWidgets('drawer', (tester) async {
+    await _pumpApp(tester, dark: true);
+    await tester.tap(find.byIcon(Icons.menu));
+    await _capture(tester, 'drawer');
+  });
+}

@@ -5,6 +5,7 @@ import 'providers/expense_provider.dart';
 import 'screens/home_page.dart';
 
 void main() {
+  GoogleFonts.config.allowRuntimeFetching = false;
   runApp(const MyApp());
 }
 
@@ -32,11 +33,11 @@ class MyApp extends StatelessWidget {
               scaffoldBackgroundColor: const Color(0xFFF2F2F7),
               useMaterial3: true,
               textTheme: GoogleFonts.interTextTheme(),
-              appBarTheme: const AppBarTheme(
+              appBarTheme: AppBarTheme(
                 backgroundColor: Colors.transparent,
                 elevation: 0,
-                iconTheme: IconThemeData(color: Colors.black),
-                titleTextStyle: TextStyle(
+                iconTheme: const IconThemeData(color: Colors.black),
+                titleTextStyle: GoogleFonts.inter(
                   color: Colors.black,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -51,11 +52,11 @@ class MyApp extends StatelessWidget {
               scaffoldBackgroundColor: const Color(0xFF1C1C1E),
               useMaterial3: true,
               textTheme: GoogleFonts.interTextTheme(ThemeData.dark().textTheme),
-              appBarTheme: const AppBarTheme(
+              appBarTheme: AppBarTheme(
                 backgroundColor: Colors.transparent,
                 elevation: 0,
-                iconTheme: IconThemeData(color: Colors.white),
-                titleTextStyle: TextStyle(
+                iconTheme: const IconThemeData(color: Colors.white),
+                titleTextStyle: GoogleFonts.inter(
                   color: Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
