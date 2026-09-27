@@ -1,30 +1,63 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:expense_tracker/main.dart';
+import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/providers/expense_provider.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  group('Expense', () {
+    test('toMap / fromMap round trip keeps all fields', () {
+      final expense = Expense(
+        id: 7,
+        category: 'Food',
+        amount: 12.5,
+        date: DateTime(2026, 3, 14),
+        color: 0xFF2196F3,
+      );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      final map = expense.toMap();
+      expect(map['month'], 3);
+      expect(map['year'], 2026);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+      final restored = Expense.fromMap(map);
+      expect(restored.id, 7);
+      expect(restored.category, 'Food');
+      expect(restored.amount, 12.5);
+      expect(restored.date, DateTime(2026, 3, 14));
+      expect(restored.color, 0xFF2196F3);
+    });
+
+    test('fromMap accepts integer amounts', () {
+      final restored = Expense.fromMap({
+        'id': 1,
+        'category': 'Rent',
+        'amount': 500,
+        'date': DateTime(2026, 1, 1).toIso8601String(),
+        'color': null,
+      });
+      expect(restored.amount, 500.0);
+      expect(restored.color, 0xFF000000);
+    });
+  });
+
+  group('ExpenseProvider', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    test('empty provider reports zero totals for every month', () {
+      final provider = ExpenseProvider();
+      final totals = provider.getMonthlyTotals(2026);
+      expect(totals.length, 12);
+      expect(totals.values.every((v) => v == 0), isTrue);
+      expect(provider.currentMonthExpenses, isEmpty);
+    });
+
+    test('toggleTheme persists the choice', () async {
+      final provider = ExpenseProvider();
+      await provider.toggleTheme(true);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('isDarkMode'), isTrue);
+    });
   });
 }

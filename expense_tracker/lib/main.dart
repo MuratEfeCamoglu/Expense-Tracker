@@ -12,7 +12,6 @@ class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
-  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
@@ -25,7 +24,6 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             title: 'Expense Tracker',
             debugShowCheckedModeBanner: false,
-            // ... (rest of theme config is fine, just changing the wrapper and themeMode)
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(
                 seedColor: Colors.black,

@@ -29,7 +29,7 @@ class Expense {
     return Expense(
       id: map['id'],
       category: map['category'],
-      amount: map['amount'],
+      amount: (map['amount'] as num).toDouble(),
       date: DateTime.parse(map['date']),
       color: map['color'] ?? 0xFF000000,
     );

@@ -63,7 +63,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
           category: categoryText,
           amount: amount,
           date: _selectedDate,
-          color: _selectedColor.value,
+          color: _selectedColor.toARGB32(),
         );
         await provider.updateExpense(updatedExpense);
       } else {
@@ -71,7 +71,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
           category: categoryText,
           amount: amount,
           date: _selectedDate,
-          color: _selectedColor.value,
+          color: _selectedColor.toARGB32(),
         );
         await provider.addExpense(newExpense);
       }

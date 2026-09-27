@@ -73,6 +73,7 @@ CREATE TABLE expenses (
       category: expense.category,
       amount: expense.amount,
       date: expense.date,
+      color: expense.color,
     );
   }
 
