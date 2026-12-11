@@ -115,7 +115,7 @@ expense_tracker/lib/
 
 ## 🚀 Kurulum ve Çalıştırma
 
-Flutter SDK'nın kurulu olması gerekir. Tüm komutlar `expense_tracker/` klasöründe çalıştırılır.
+Flutter 3.50 veya üstü ve Java 17 gerekir (Android: Gradle 9.5, AGP 9.3.1, Kotlin 2.4.20). Tüm komutlar `expense_tracker/` klasöründe çalıştırılır.
 
 ```bash
 cd expense_tracker
