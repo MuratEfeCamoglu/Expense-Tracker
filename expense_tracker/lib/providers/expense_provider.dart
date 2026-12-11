@@ -82,7 +82,17 @@ class ExpenseProvider with ChangeNotifier {
     await loadExpenses();
   }
 
-  // Get expenses for a specific month (0-11 for Jan-Dec)
+  /// Distinct category names mapped to their most recently used color.
+  /// Relies on _expenses being ordered newest first (see readAllExpenses).
+  Map<String, int> get knownCategories {
+    final categories = <String, int>{};
+    for (final e in _expenses) {
+      categories.putIfAbsent(e.category, () => e.color);
+    }
+    return categories;
+  }
+
+  // Get expenses for a specific month (1-12 for Jan-Dec)
   List<Expense> getExpensesByMonth(int month, int year) {
     return _expenses
         .where((e) => e.date.month == month && e.date.year == year)

@@ -11,12 +11,12 @@ class SettingsPage extends StatelessWidget {
     final isDark = provider.themeMode == ThemeMode.dark;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('Ayarlar')),
       body: ListView(
         children: [
           SwitchListTile(
-            title: const Text('Dark Mode'),
-            subtitle: const Text('Enable dark theme'),
+            title: const Text('Koyu tema'),
+            subtitle: const Text('Uygulamayı koyu renklerle göster'),
             value: isDark,
             onChanged: (value) {
               provider.toggleTheme(value);

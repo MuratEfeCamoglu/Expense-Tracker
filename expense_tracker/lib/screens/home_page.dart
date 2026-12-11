@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/expense_provider.dart';
+import '../utils/format.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
@@ -52,7 +53,7 @@ class _HomePageState extends State<HomePage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '\$${total.toStringAsFixed(2)}',
+                        formatMoney(total),
                         style: TextStyle(
                           color: Theme.of(
                             context,
@@ -76,6 +77,7 @@ class _HomePageState extends State<HomePage> {
                               padding: const EdgeInsets.all(8.0),
                               child: Icon(
                                 Icons.chevron_left,
+                                semanticLabel: 'Önceki ay',
                                 size: 24,
                                 color: Theme.of(context).iconTheme.color,
                               ),
@@ -83,7 +85,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                           Text(
                             DateFormat(
-                              'MMM yyyy',
+                              'MMMM yyyy',
                             ).format(selectedDate).toUpperCase(),
                             style: TextStyle(
                               fontSize: 12,
@@ -106,6 +108,7 @@ class _HomePageState extends State<HomePage> {
                               padding: const EdgeInsets.all(8.0),
                               child: Icon(
                                 Icons.chevron_right,
+                                semanticLabel: 'Sonraki ay',
                                 size: 24,
                                 color: Theme.of(context).iconTheme.color,
                               ),
@@ -125,6 +128,7 @@ class _HomePageState extends State<HomePage> {
                     monthlySegments: provider.getMonthlyChartSegments(
                       selectedDate.year,
                     ),
+                    selectedMonth: selectedDate.month,
                     onMonthProfileTap: (month) {
                       Navigator.push(
                         context,
@@ -146,8 +150,31 @@ class _HomePageState extends State<HomePage> {
                   child: Center(child: CircularProgressIndicator()),
                 )
               else if (expenses.isEmpty)
-                const SliverFillRemaining(
-                  child: Center(child: Text('No expenses this month')),
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 96),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.receipt_long_outlined,
+                          size: 48,
+                          color: Theme.of(context).disabledColor,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text('Bu ay henüz harcama yok'),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Eklemek için + düğmesine dokunun',
+                          style: TextStyle(
+                            color: Theme.of(context).disabledColor,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
               else
                 SliverList(
@@ -155,8 +182,22 @@ class _HomePageState extends State<HomePage> {
                     final expense = expenses[index];
                     return ExpenseItem(
                       expense: expense,
-                      onDelete: (context) =>
-                          provider.deleteExpense(expense.id!),
+                      onDelete: (context) async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        await provider.deleteExpense(expense.id!);
+                        messenger
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text('"${expense.category}" silindi'),
+                              action: SnackBarAction(
+                                label: 'Geri al',
+                                // Re-inserts with the same id.
+                                onPressed: () => provider.addExpense(expense),
+                              ),
+                            ),
+                          );
+                      },
                       onEdit: (context) {
                         Navigator.push(
                           context,
@@ -169,6 +210,8 @@ class _HomePageState extends State<HomePage> {
                     );
                   }, childCount: expenses.length),
                 ),
+              // Keeps the last card clear of the floating button.
+              const SliverToBoxAdapter(child: SizedBox(height: 96)),
             ],
           );
         },
@@ -184,9 +227,8 @@ class _HomePageState extends State<HomePage> {
               ),
             );
           },
-          backgroundColor: Colors.black,
-          shape: const CircleBorder(),
-          child: const Icon(Icons.add, color: Colors.white),
+          tooltip: 'Harcama ekle',
+          child: const Icon(Icons.add),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,

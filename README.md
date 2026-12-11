@@ -20,13 +20,13 @@
 ## ✨ Özellikler
 
 ### 📅 Aylık özet ve yıllık grafik
-Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Aylık profile geçmek için her ayın altındaki 👁 düğmesine dokunulur.
+Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Seçili ay vurgulanır; aylık profile geçmek için bir aya ait çubuğa ya da ay adına dokunulur.
 
 ### 🥧 Aylık harcama profili
-Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
+Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir; grafiğin ortasında aylık toplam yer alır. Listede her kategorinin tutarı, harcama sayısı ve payı görünür. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
 
 ### ➕ Harcama ekleme ve düzenleme
-Her harcamanın bir tutarı, serbestçe yazılan bir kategori adı, bir kategori rengi ve bir tarihi vardır. Listedeki bir harcamayı sola kaydırarak **düzenleyebilir** ✏️ ya da **silebilirsiniz** 🗑️.
+Her harcamanın bir tutarı (₺, `42,50` ya da `42.50` biçiminde), bir kategori adı, bir kategori rengi ve bir tarihi vardır. Daha önce kullanılan kategoriler alanın altında listelenir; birine dokunmak adını ve rengini doldurur. Listedeki bir harcamayı sola kaydırarak **düzenleyebilir** ✏️ ya da **silebilirsiniz** 🗑️; silme işlemi çıkan bildirimdeki **Geri al** ile geri alınabilir.
 
 ### 🌗 Açık ve koyu tema
 Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden açıldığında da korunur.
@@ -66,10 +66,12 @@ expense_tracker/lib/
 │   ├── monthly_profile_page.dart  # Pasta grafik ve sıralanabilir kategori listesi
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
 │   └── settings_page.dart         # Tema ayarı
-└── widgets/
-    ├── expense_chart.dart     # Yığılmış aylık bar grafik
-    ├── expense_item.dart      # Kaydırılabilir harcama kartı
-    └── custom_drawer.dart     # Yan menü
+├── widgets/
+│   ├── expense_chart.dart     # Yığılmış aylık bar grafik
+│   ├── expense_item.dart      # Kaydırılabilir harcama kartı
+│   └── custom_drawer.dart     # Yan menü
+└── utils/
+    └── format.dart            # ₺ biçimleme ve tutar ayrıştırma
 ```
 
 ## 🚀 Kurulum ve Çalıştırma

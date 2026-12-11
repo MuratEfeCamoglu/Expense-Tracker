@@ -9,7 +9,7 @@ class CustomDrawer extends StatelessWidget {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
 
     return Drawer(
-      backgroundColor: isDarkMode ? const Color(0xFF2C2C2E) : Colors.white,
+      backgroundColor: Theme.of(context).cardColor,
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
@@ -19,13 +19,13 @@ class CustomDrawer extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  Icons.attach_money,
+                  Icons.account_balance_wallet_outlined,
                   size: 60,
                   color: isDarkMode ? Colors.white : Colors.black,
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Expense Tracker',
+                  'Harcama Takibi',
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -37,14 +37,14 @@ class CustomDrawer extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.home),
-            title: const Text('H O M E'),
+            title: const Text('Ana Sayfa'),
             onTap: () {
               Navigator.pop(context);
             },
           ),
           ListTile(
             leading: const Icon(Icons.settings),
-            title: const Text('S E T T I N G S'),
+            title: const Text('Ayarlar'),
             onTap: () {
               Navigator.pop(context);
               Navigator.push(

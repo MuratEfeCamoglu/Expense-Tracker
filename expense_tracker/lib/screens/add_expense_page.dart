@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/format.dart';
 
 class AddExpensePage extends StatefulWidget {
   final Expense? expenseToEdit;
@@ -28,7 +29,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
     _selectedDate =
         widget.expenseToEdit?.date ?? widget.initialDate ?? DateTime.now();
     if (widget.expenseToEdit != null) {
-      _amountController.text = widget.expenseToEdit!.amount.toString();
+      _amountController.text = widget.expenseToEdit!.amount
+          .toStringAsFixed(2)
+          .replaceAll('.', ',');
       _categoryController.text = widget.expenseToEdit!.category;
       _selectedDate = widget.expenseToEdit!.date;
       _selectedColor = Color(widget.expenseToEdit!.color);
@@ -37,19 +40,21 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   Future<void> _saveExpense() async {
     final amountText = _amountController.text;
-    final categoryText = _categoryController.text;
+    final categoryText = _categoryController.text.trim();
 
     if (amountText.isEmpty || categoryText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill in all fields')),
+        const SnackBar(content: Text('Lütfen tutar ve kategori girin')),
       );
       return;
     }
 
-    final amount = double.tryParse(amountText);
+    final amount = parseAmount(amountText);
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid positive amount')),
+        const SnackBar(
+          content: Text('Lütfen geçerli, sıfırdan büyük bir tutar girin'),
+        ),
       );
       return;
     }
@@ -77,16 +82,17 @@ class _AddExpensePageState extends State<AddExpensePage> {
       }
 
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Expense saved successfully')),
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Harcama kaydedildi')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Error saving expense: $e')));
+        ).showSnackBar(SnackBar(content: Text('Harcama kaydedilemedi: $e')));
       }
     }
   }
@@ -97,13 +103,6 @@ class _AddExpensePageState extends State<AddExpensePage> {
       initialDate: _selectedDate,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100), // Allow future dates
-      builder: (context, child) {
-        final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-        return Theme(
-          data: isDarkMode ? ThemeData.dark() : ThemeData.light(),
-          child: child!,
-        );
-      },
     );
 
     if (pickedDate != null) {
@@ -117,7 +116,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Pick a color'),
+        title: const Text('Renk seçin'),
         content: SingleChildScrollView(
           child: BlockPicker(
             pickerColor: _selectedColor,
@@ -137,7 +136,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          widget.expenseToEdit != null ? 'Edit Expense' : 'Add Expense',
+          widget.expenseToEdit != null ? 'Harcamayı Düzenle' : 'Harcama Ekle',
         ),
       ),
       body: SafeArea(
@@ -154,10 +153,27 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 // Amount
                 TextField(
                   controller: _amountController,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  autofocus: widget.expenseToEdit == null,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w600,
+                  ),
                   decoration: InputDecoration(
-                    hintText: 'Amount',
-                    prefixIcon: const Icon(Icons.attach_money),
+                    hintText: '0,00',
+                    prefixIcon: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        '₺',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide.none,
@@ -172,7 +188,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 TextField(
                   controller: _categoryController,
                   decoration: InputDecoration(
-                    hintText: 'Category Name (e.g., Food)',
+                    hintText: 'Kategori (ör. Market)',
                     prefixIcon: const Icon(Icons.category),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -181,6 +197,12 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     filled: true,
                     fillColor: Theme.of(context).cardColor,
                   ),
+                ),
+                _CategorySuggestions(
+                  onSelected: (name, color) => setState(() {
+                    _categoryController.text = name;
+                    _selectedColor = Color(color);
+                  }),
                 ),
                 const SizedBox(height: 20),
 
@@ -195,7 +217,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     ),
                     child: Row(
                       children: [
-                        const Text('Category Color'),
+                        const Text('Kategori rengi'),
                         const Spacer(),
                         Container(
                           width: 24,
@@ -225,7 +247,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
                       children: [
                         const Icon(Icons.calendar_today),
                         const SizedBox(width: 10),
-                        Text(DateFormat('MMM d, y').format(_selectedDate)),
+                        Text(
+                          DateFormat('d MMMM y, EEEE').format(_selectedDate),
+                        ),
                       ],
                     ),
                   ),
@@ -238,19 +262,55 @@ class _AddExpensePageState extends State<AddExpensePage> {
                   height: 50,
                   child: ElevatedButton(
                     onPressed: _saveExpense,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.black,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    child: const Text(
+                      'Kaydet',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: const Text('Save'),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Previously used categories; tapping one fills in its name and color.
+class _CategorySuggestions extends StatelessWidget {
+  final void Function(String name, int color) onSelected;
+
+  const _CategorySuggestions({required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = context.watch<ExpenseProvider>().knownCategories;
+    if (categories.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: SizedBox(
+        height: 36,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            for (final entry in categories.entries)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ActionChip(
+                  avatar: CircleAvatar(
+                    backgroundColor: Color(entry.value),
+                    radius: 6,
+                  ),
+                  label: Text(entry.key),
+                  onPressed: () => onSelected(entry.key, entry.value),
+                ),
+              ),
+          ],
         ),
       ),
     );

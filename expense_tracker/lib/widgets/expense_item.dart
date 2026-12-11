@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import '../models/expense.dart';
+import '../utils/format.dart';
 
 class ExpenseItem extends StatelessWidget {
   final Expense expense;
@@ -18,7 +19,7 @@ class ExpenseItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDarkMode ? Colors.black : Colors.white;
+    final cardColor = Theme.of(context).cardColor;
     final textColor = isDarkMode ? Colors.white : Colors.black;
 
     return Padding(
@@ -30,12 +31,14 @@ class ExpenseItem extends StatelessWidget {
             SlidableAction(
               onPressed: onEdit,
               icon: Icons.edit,
+              label: 'Düzenle',
               backgroundColor: Colors.grey.shade600,
               borderRadius: BorderRadius.circular(12),
             ),
             SlidableAction(
               onPressed: onDelete,
               icon: Icons.delete,
+              label: 'Sil',
               backgroundColor: Colors.red.shade400,
               borderRadius: BorderRadius.circular(12),
             ),
@@ -59,46 +62,51 @@ class ExpenseItem extends StatelessWidget {
           child: Row(
             children: [
               // Info
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Color(
-                            expense.color == 0 ? 0xFF000000 : expense.color,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(
+                              expense.color == 0 ? 0xFF000000 : expense.color,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        expense.category,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: textColor,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            expense.category,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: textColor,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    DateFormat('MMM d, y').format(expense.date),
-                    style: TextStyle(
-                      color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
-                      fontSize: 12,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 5),
+                    Text(
+                      DateFormat('d MMMM y, EEEE').format(expense.date),
+                      style: TextStyle(
+                        color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Spacer(),
+              const SizedBox(width: 12),
               // Price
               Text(
-                '\$${expense.amount.toStringAsFixed(2)}',
+                formatMoney(expense.amount),
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 16,

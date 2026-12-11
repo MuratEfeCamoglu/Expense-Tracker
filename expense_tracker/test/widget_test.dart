@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
+import 'package:expense_tracker/utils/format.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -58,6 +60,26 @@ void main() {
       await provider.toggleTheme(true);
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('isDarkMode'), isTrue);
+    });
+  });
+
+  group('format', () {
+    setUpAll(() => initializeDateFormatting('tr_TR'));
+
+    test('parseAmount accepts comma and dot decimals', () {
+      expect(parseAmount('42,50'), 42.5);
+      expect(parseAmount('42.50'), 42.5);
+      expect(parseAmount(' 1.234,5 '), 1234.5);
+      expect(parseAmount('abc'), isNull);
+      expect(parseAmount(''), isNull);
+    });
+
+    test('formatMoney uses Turkish lira format', () {
+      expect(
+        formatMoney(1426.06).replaceAll('\u00a0', ' '),
+        contains('1.426,06'),
+      );
+      expect(formatMoney(1426.06), contains('₺'));
     });
   });
 }

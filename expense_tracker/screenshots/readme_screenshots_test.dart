@@ -17,6 +17,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -32,12 +34,12 @@ const _dpr = 2.75;
 const _outputScale = 0.5;
 
 const _categories = {
-  'Rent': (0xFF2196F3, 900.0, 900.0, 1),
-  'Groceries': (0xFF4CAF50, 40.0, 120.0, 4),
-  'Dining': (0xFFFF9800, 15.0, 60.0, 4),
-  'Transport': (0xFF9C27B0, 10.0, 45.0, 3),
-  'Entertainment': (0xFFF44336, 12.0, 80.0, 2),
-  'Utilities': (0xFF009688, 60.0, 140.0, 1),
+  'Kira': (0xFF2196F3, 18000.0, 18000.0, 1),
+  'Market': (0xFF4CAF50, 600.0, 2400.0, 4),
+  'Yeme-İçme': (0xFFFF9800, 250.0, 1200.0, 4),
+  'Ulaşım': (0xFF9C27B0, 150.0, 900.0, 3),
+  'Eğlence': (0xFFF44336, 200.0, 1600.0, 2),
+  'Faturalar': (0xFF009688, 1200.0, 2800.0, 1),
 };
 
 Future<void> _seedDemoData() async {
@@ -99,8 +101,7 @@ Future<void> _pumpApp(WidgetTester tester, {bool dark = false}) async {
 Future<void> _capture(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.runAsync(() async {
-    final layer =
-        tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
     final image = await layer.toImage(
       Offset.zero & _physicalSize,
       pixelRatio: _outputScale,
@@ -116,6 +117,8 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     GoogleFonts.config.allowRuntimeFetching = false;
+    Intl.defaultLocale = 'tr_TR';
+    await initializeDateFormatting('tr_TR');
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await _loadMaterialIcons();
@@ -134,8 +137,8 @@ void main() {
 
   testWidgets('monthly profile', (tester) async {
     await _pumpApp(tester);
-    final month = DateTime.now().month;
-    await tester.tap(find.byIcon(Icons.remove_red_eye).at(month - 1));
+    final label = DateFormat('MMM', 'tr_TR').format(DateTime.now());
+    await tester.tap(find.text(label));
     await _capture(tester, 'monthly_profile');
   });
 
@@ -143,8 +146,8 @@ void main() {
     await _pumpApp(tester);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), '42.50');
-    await tester.enterText(find.byType(TextField).at(1), 'Groceries');
+    await tester.enterText(find.byType(TextField).at(0), '42,50');
+    await tester.enterText(find.byType(TextField).at(1), 'Market');
     FocusManager.instance.primaryFocus?.unfocus();
     await _capture(tester, 'add_expense');
   });
