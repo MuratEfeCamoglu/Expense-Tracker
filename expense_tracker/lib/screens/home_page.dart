@@ -1,4 +1,6 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/expense_provider.dart';
@@ -10,6 +12,7 @@ import '../widgets/change_text.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
+import '../widgets/motion.dart';
 import '../widgets/quick_add_sheet.dart';
 
 import 'add_expense_page.dart';
@@ -53,6 +56,11 @@ class _HomePageState extends State<HomePage> {
           final pace = total > 0
               ? monthPace(spending, selectedDate, DateTime.now())
               : null;
+          // Changing month replays the card entrances.
+          final monthId = '${selectedDate.year}-${selectedDate.month}';
+          var card = 0;
+          Widget enter(Widget child) =>
+              child.entrance(context, index: card++, id: '$monthId-$card');
 
           return CustomScrollView(
             slivers: [
@@ -84,8 +92,8 @@ class _HomePageState extends State<HomePage> {
                   title: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        formatMoney(total),
+                      AnimatedMoney(
+                        total,
                         style: TextStyle(
                           color: Theme.of(
                             context,
@@ -115,17 +123,32 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ),
                           ),
-                          Text(
-                            DateFormat(
-                              'MMMM yyyy',
-                            ).format(selectedDate).toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.5,
-                              color: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.color,
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 250),
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween(
+                                      begin: 0.85,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
+                            child: Text(
+                              DateFormat(
+                                'MMMM yyyy',
+                              ).format(selectedDate).toUpperCase(),
+                              key: ValueKey(monthId),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.5,
+                                color: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.color,
+                              ),
                             ),
                           ),
                           GestureDetector(
@@ -157,31 +180,33 @@ class _HomePageState extends State<HomePage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            'Geçen aya göre',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.color
-                                  ?.withValues(alpha: 0.7),
+                    child: enter(
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            Text(
+                              'Geçen aya göre',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color
+                                    ?.withValues(alpha: 0.7),
+                              ),
                             ),
-                          ),
-                          const Spacer(),
-                          ChangeText(current: total, previous: prevTotal),
-                        ],
+                            const Spacer(),
+                            ChangeText(current: total, previous: prevTotal),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -190,17 +215,19 @@ class _HomePageState extends State<HomePage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: _IncomeSummary(income: income, spent: total),
+                    child: enter(_IncomeSummary(income: income, spent: total)),
                   ),
                 ),
               if (pace != null)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: _PaceSummary(
-                      pace: pace,
-                      budget: provider.monthlyBudget,
-                      expenses: spending,
+                    child: enter(
+                      _PaceSummary(
+                        pace: pace,
+                        budget: provider.monthlyBudget,
+                        expenses: spending,
+                      ),
                     ),
                   ),
                 ),
@@ -208,9 +235,8 @@ class _HomePageState extends State<HomePage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: BudgetCard(
-                      spent: total,
-                      budget: provider.monthlyBudget!,
+                    child: enter(
+                      BudgetCard(spent: total, budget: provider.monthlyBudget!),
                     ),
                   ),
                 ),
@@ -219,14 +245,16 @@ class _HomePageState extends State<HomePage> {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: BudgetCard(
-                      title: '$category bütçesi',
-                      spent: provider.getCategoryTotalForMonth(
-                        category,
-                        selectedDate.month,
-                        selectedDate.year,
+                    child: enter(
+                      BudgetCard(
+                        title: '$category bütçesi',
+                        spent: provider.getCategoryTotalForMonth(
+                          category,
+                          selectedDate.month,
+                          selectedDate.year,
+                        ),
+                        budget: budget,
                       ),
-                      budget: budget,
                     ),
                   ),
                 ),
@@ -267,10 +295,17 @@ class _HomePageState extends State<HomePage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.receipt_long_outlined,
-                          size: 48,
-                          color: Theme.of(context).disabledColor,
-                        ),
+                              Icons.receipt_long_outlined,
+                              size: 48,
+                              color: Theme.of(context).disabledColor,
+                            )
+                            .animate(key: ValueKey('empty-$monthId'))
+                            .scale(
+                              begin: const Offset(0.6, 0.6),
+                              duration: 450.ms,
+                              curve: Curves.easeOutBack,
+                            )
+                            .fadeIn(),
                         const SizedBox(height: 12),
                         const Text('Bu ay henüz kayıt yok'),
                         const SizedBox(height: 4),
@@ -287,14 +322,35 @@ class _HomePageState extends State<HomePage> {
                 )
               else
                 SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final expense = expenses[index];
-                    return ExpenseItem(
-                      expense: expense,
-                      onDelete: (context) => deleteWithUndo(context, expense),
-                      onEdit: (context) => openEditPage(context, expense),
-                    );
-                  }, childCount: expenses.length),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final expense = expenses[index];
+                      return KeyedSubtree(
+                        key: ValueKey(expense.id),
+                        child:
+                            ExpenseItem(
+                              expense: expense,
+                              onDelete: (context) =>
+                                  deleteWithUndo(context, expense),
+                              onEdit: (context) =>
+                                  openEditPage(context, expense),
+                            ).entrance(
+                              context,
+                              index: index,
+                              id: '$monthId-${expense.id}',
+                            ),
+                      );
+                    },
+                    childCount: expenses.length,
+                    // Keeps row state (and its played entrance) when rows
+                    // shift, so only new rows animate in.
+                    findChildIndexCallback: (key) {
+                      final i = expenses.indexWhere(
+                        (e) => ValueKey(e.id) == key,
+                      );
+                      return i < 0 ? null : i;
+                    },
+                  ),
                 ),
               // Keeps the last card clear of the floating button.
               const SliverToBoxAdapter(child: SizedBox(height: 96)),
@@ -310,17 +366,21 @@ class _HomePageState extends State<HomePage> {
           onLongPressHint: 'Hızlı ekle',
           child: GestureDetector(
             onLongPress: () => showQuickAdd(context),
-            child: FloatingActionButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) =>
-                        AddExpensePage(initialDate: provider.selectedDate),
-                  ),
-                );
-              },
-              child: const Icon(Icons.add),
+            // Container transform: the button grows into the add page.
+            child: OpenContainer(
+              transitionDuration: const Duration(milliseconds: 450),
+              closedShape: const CircleBorder(),
+              closedElevation: 6,
+              closedColor: Theme.of(context).colorScheme.primary,
+              openColor: Theme.of(context).scaffoldBackgroundColor,
+              middleColor: Theme.of(context).scaffoldBackgroundColor,
+              openBuilder: (context, _) =>
+                  AddExpensePage(initialDate: provider.selectedDate),
+              closedBuilder: (context, open) => FloatingActionButton(
+                elevation: 0,
+                onPressed: open,
+                child: const Icon(Icons.add),
+              ),
             ),
           ),
         ),

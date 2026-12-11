@@ -24,6 +24,9 @@
 ### 📅 Aylık özet ve yıllık grafik
 Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Seçili ay vurgulanır; aylık profile geçmek için bir aya ait çubuğa ya da ay adına dokunulur.
 
+### ✨ Animasyonlar
+Sayfalar arası Material **shared-axis** geçişi, `+` düğmesinden ekleme sayfasına **container transform** ile açılış. Ana ekranda toplam tutar sayarak güncellenir, kartlar ve kayıtlar sırayla kayarak belirir (yalnızca yeni eklenen kayıt animasyonlanır), bütçe çubukları dolarak açılır, bütçe aşıldığında yüzde etiketi sallanır, grafik çubukları yeni yüksekliğe yumuşakça geçer. Kayıtlar kategori renginde baş harf rozetiyle gösterilir, dokununca hafifçe küçülür. Sistemde "animasyonları kapat" açıksa hareketler atlanır.
+
 ### 📉 Günlük ortalama ve ay sonu tahmini
 Ana ekranda seçilen ayın günlük ortalama harcaması gösterilir. İçinde bulunulan ayda ortalama bugüne kadarki kayıtlardan hesaplanır ve **ay sonu tahmini** bu hızla devam edildiğinde ayın nereye varacağını gösterir (ayın ilerisine tarihlenmiş kayıtlar tahminin altına inilmesini engeller). Tahmin aylık bütçeyi aşıyorsa kırmızı gösterilir ve aşım tutarı yazılır. Geçmiş aylarda tahminin yerine en çok harcama yapılan gün görünür.
 
@@ -101,6 +104,7 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | Veritabanı | [sqflite](https://pub.dev/packages/sqflite) (cihazda SQLite) |
 | Durum yönetimi | [provider](https://pub.dev/packages/provider) |
 | Grafikler | [fl_chart](https://pub.dev/packages/fl_chart) |
+| Animasyonlar | [flutter_animate](https://pub.dev/packages/flutter_animate), [animations](https://pub.dev/packages/animations) |
 | Kaydırma aksiyonları | [flutter_slidable](https://pub.dev/packages/flutter_slidable) |
 | Renk seçici | [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) |
 | Tema, bütçe ve bildirim tercihleri | [shared_preferences](https://pub.dev/packages/shared_preferences) |
@@ -146,6 +150,7 @@ expense_tracker/lib/
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   ├── filter_sheet.dart      # Arama filtreleri paneli
+│   ├── motion.dart            # Giriş animasyonu, sayan tutar, basma efekti
 │   ├── quick_add_sheet.dart   # Uzun basınca açılan hızlı ekleme paneli
 │   ├── receipt_view.dart      # Fiş küçük resmi ve tam ekran görünüm
 │   └── custom_drawer.dart     # Yan menü

@@ -35,6 +35,9 @@ class ExpenseChart extends StatelessWidget {
     return SizedBox(
       height: 230,
       child: BarChart(
+        // Bars ease to new heights when entries or the year change.
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
         BarChartData(
           maxY: maxY * 1.2,
           minY: 0,

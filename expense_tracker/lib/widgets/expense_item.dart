@@ -6,6 +6,7 @@ import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../screens/add_expense_page.dart';
 import '../utils/format.dart';
+import 'motion.dart';
 import 'receipt_view.dart';
 
 class ExpenseItem extends StatelessWidget {
@@ -48,109 +49,174 @@ class ExpenseItem extends StatelessWidget {
             ),
           ],
         ),
-        child: GestureDetector(
-          onTap: onEdit == null ? null : () => onEdit!(context),
-          child: Container(
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                if (!isDarkMode)
-                  BoxShadow(
-                    color: Colors.grey.withAlpha(26),
-                    spreadRadius: 2,
-                    blurRadius: 5,
-                    offset: const Offset(0, 3),
+        child: Pressable(
+          child: GestureDetector(
+            onTap: onEdit == null ? null : () => onEdit!(context),
+            child: Container(
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  if (!isDarkMode)
+                    BoxShadow(
+                      color: Colors.grey.withAlpha(26),
+                      spreadRadius: 2,
+                      blurRadius: 5,
+                      offset: const Offset(0, 3),
+                    ),
+                ],
+              ),
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  CategoryAvatar(expense: expense),
+                  const SizedBox(width: 14),
+                  // Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                expense.category,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  color: textColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          DateFormat('d MMMM y, EEEE').format(expense.date),
+                          style: TextStyle(
+                            color: isDarkMode
+                                ? Colors.grey[400]
+                                : Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-              ],
-            ),
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                // Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(width: 12),
+                  // Price
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(
-                                expense.color == 0 ? 0xFF000000 : expense.color,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              expense.category,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                                color: textColor,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
                       Text(
-                        DateFormat('d MMMM y, EEEE').format(expense.date),
+                        expense.isIncome
+                            ? '+${formatMoney(expense.amount)}'
+                            : formatMoney(expense.amount),
                         style: TextStyle(
-                          color: isDarkMode
-                              ? Colors.grey[400]
-                              : Colors.grey[600],
-                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: expense.isIncome
+                              ? incomeColor(context)
+                              : textColor,
                         ),
                       ),
+                      if (expense.isForeign)
+                        Text(
+                          formatCurrency(
+                            expense.originalAmount!,
+                            expense.currency,
+                          ),
+                          style: TextStyle(
+                            color: isDarkMode
+                                ? Colors.grey[400]
+                                : Colors.grey[600],
+                            fontSize: 12,
+                          ),
+                        ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 12),
-                // Price
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      expense.isIncome
-                          ? '+${formatMoney(expense.amount)}'
-                          : formatMoney(expense.amount),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: expense.isIncome
-                            ? incomeColor(context)
-                            : textColor,
-                      ),
-                    ),
-                    if (expense.isForeign)
-                      Text(
-                        formatCurrency(
-                          expense.originalAmount!,
-                          expense.currency,
-                        ),
-                        style: TextStyle(
-                          color: isDarkMode
-                              ? Colors.grey[400]
-                              : Colors.grey[600],
-                          fontSize: 12,
-                        ),
-                      ),
+                  if (expense.receipt case final receipt?) ...[
+                    const SizedBox(width: 12),
+                    ReceiptThumbnail(name: receipt, size: 40),
                   ],
-                ),
-                if (expense.receipt case final receipt?) ...[
-                  const SizedBox(width: 12),
-                  ReceiptThumbnail(name: receipt, size: 40),
                 ],
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Rounded tile tinted with the category colour, showing its initial;
+/// income entries get a small arrow badge.
+class CategoryAvatar extends StatelessWidget {
+  final Expense expense;
+  final double size;
+
+  const CategoryAvatar({super.key, required this.expense, this.size = 44});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.primary;
+    final color = expense.color == 0 ? ink : Color(expense.color);
+    final name = expense.category.trim();
+    var initial = name.isEmpty ? '?' : name.characters.first;
+    // Dart's toUpperCase is not Turkish-aware for the dotted i.
+    initial = initial == 'i' ? 'İ' : initial.toUpperCase();
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(size * 0.32),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  color.withValues(alpha: 0.28),
+                  color.withValues(alpha: 0.12),
+                ],
+              ),
+            ),
+            child: ExcludeSemantics(
+              child: Text(
+                initial,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: size * 0.42,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+          if (expense.isIncome)
+            Positioned(
+              right: -3,
+              bottom: -3,
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.south_west_rounded,
+                  size: 14,
+                  color: incomeColor(context),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
