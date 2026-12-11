@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../screens/settings_page.dart';
+import '../screens/trend_page.dart';
 
 class CustomDrawer extends StatelessWidget {
   const CustomDrawer({super.key});
@@ -40,6 +41,17 @@ class CustomDrawer extends StatelessWidget {
             title: const Text('Ana Sayfa'),
             onTap: () {
               Navigator.pop(context);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.show_chart),
+            title: const Text('Trend'),
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const TrendPage()),
+              );
             },
           ),
           ListTile(

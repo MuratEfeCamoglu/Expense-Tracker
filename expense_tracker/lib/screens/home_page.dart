@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/expense_provider.dart';
+import '../models/expense.dart';
 import '../utils/format.dart';
+import '../utils/trend.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/change_text.dart';
 import '../widgets/custom_drawer.dart';
@@ -46,6 +48,10 @@ class _HomePageState extends State<HomePage> {
             selectedDate.month,
             selectedDate.year,
           );
+          final spending = expenses.where((e) => !e.isIncome).toList();
+          final pace = total > 0
+              ? monthPace(spending, selectedDate, DateTime.now())
+              : null;
 
           return CustomScrollView(
             slivers: [
@@ -184,6 +190,17 @@ class _HomePageState extends State<HomePage> {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
                     child: _IncomeSummary(income: income, spent: total),
+                  ),
+                ),
+              if (pace != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                    child: _PaceSummary(
+                      pace: pace,
+                      budget: provider.monthlyBudget,
+                      expenses: spending,
+                    ),
                   ),
                 ),
               if (provider.monthlyBudget != null)
@@ -351,6 +368,87 @@ class _IncomeSummary extends StatelessWidget {
             formatMoney(net),
             net < 0 ? Colors.red.shade400 : incomeColor(context),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Daily average and month-end projection (or, for a finished month, its
+/// most expensive day).
+class _PaceSummary extends StatelessWidget {
+  final MonthPace pace;
+  final double? budget;
+  final Iterable<Expense> expenses;
+
+  const _PaceSummary({
+    required this.pace,
+    required this.budget,
+    required this.expenses,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7);
+    Widget cell(String label, String value, [Color? color]) => Expanded(
+      child: Column(
+        children: [
+          Text(label, style: TextStyle(fontSize: 12, color: muted)),
+          const SizedBox(height: 4),
+          FittedBox(
+            child: Text(
+              value,
+              style: TextStyle(fontWeight: FontWeight.bold, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final projection = pace.projection;
+    final over = projection != null && budget != null && projection > budget!;
+    final Widget second;
+    if (projection != null) {
+      second = cell(
+        'Ay sonu tahmini',
+        formatMoney(projection),
+        over ? Colors.red.shade400 : null,
+      );
+    } else {
+      final byDay = <int, double>{};
+      for (final e in expenses) {
+        byDay[e.date.day] = (byDay[e.date.day] ?? 0) + e.amount;
+      }
+      final top = byDay.entries.reduce((a, b) => b.value > a.value ? b : a);
+      final day = expenses.first.date;
+      second = cell(
+        'En çok: ${DateFormat('d MMMM').format(DateTime(day.year, day.month, top.key))}',
+        formatMoney(top.value),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              cell('Günlük ortalama', formatMoney(pace.dailyAverage)),
+              second,
+            ],
+          ),
+          if (over) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Bu hızla bütçe ${formatMoney(projection - budget!)} aşılır',
+              style: TextStyle(fontSize: 12, color: Colors.red.shade400),
+            ),
+          ],
         ],
       ),
     );

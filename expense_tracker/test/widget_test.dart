@@ -7,6 +7,9 @@ import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/models/recurring.dart';
 import 'package:expense_tracker/utils/filter.dart';
+import 'package:expense_tracker/utils/trend.dart';
+import 'package:expense_tracker/screens/trend_page.dart';
+import 'package:expense_tracker/widgets/change_text.dart';
 import 'package:expense_tracker/widgets/filter_sheet.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:expense_tracker/screens/settings_page.dart';
@@ -19,6 +22,7 @@ import 'package:expense_tracker/widgets/expense_item.dart';
 import 'package:expense_tracker/utils/csv.dart';
 import 'package:expense_tracker/utils/format.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -457,6 +461,90 @@ void main() {
     expect(result!.categories, {'Market'});
     expect(result!.minAmount, 50);
     expect(result!.maxAmount, 1500.5);
+  });
+
+  group('trend', () {
+    final entries = [
+      Expense(category: 'Market', amount: 100, date: DateTime(2025, 12, 5)),
+      Expense(category: 'Market', amount: 50, date: DateTime(2026, 2, 1)),
+      Expense(category: 'Kira', amount: 200, date: DateTime(2026, 2, 28)),
+      Expense(
+        category: 'Maaş',
+        amount: 1000,
+        date: DateTime(2026, 2, 1),
+        isIncome: true,
+      ),
+      Expense(category: 'Eski', amount: 999, date: DateTime(2025, 1, 1)),
+    ];
+
+    test('covers every month, oldest first, across years', () {
+      final t = monthlyTrend(entries, DateTime(2026, 2, 15), 3);
+      expect(t.map((m) => m.month), [
+        DateTime(2025, 12),
+        DateTime(2026, 1),
+        DateTime(2026, 2),
+      ]);
+      expect(t.map((m) => m.spent), [100, 0, 250]);
+      expect(t.map((m) => m.income), [0, 0, 1000]);
+    });
+
+    test('pace projects the running month only', () {
+      Expense spend(double amount, int month, int day) => Expense(
+        category: 'Market',
+        amount: amount,
+        date: DateTime(2026, month, day),
+      );
+      final now = DateTime(2026, 4, 10);
+      final running = monthPace([spend(300, 4, 3)], DateTime(2026, 4), now)!;
+      expect(running.dailyAverage, 30);
+      expect(running.projection, 900);
+      expect(running.daysCounted, 10);
+
+      // Entries dated later in the month don't count towards the pace but
+      // set a floor for the projection.
+      final planned = monthPace(
+        [spend(100, 4, 2), spend(5000, 4, 25)],
+        DateTime(2026, 4),
+        now,
+      )!;
+      expect(planned.dailyAverage, 10);
+      expect(planned.projection, 5100);
+
+      final done = monthPace([spend(310, 3, 9)], DateTime(2026, 3), now)!;
+      expect(done.dailyAverage, 10);
+      expect(done.projection, isNull);
+
+      expect(monthPace([], DateTime(2026, 5), now), isNull);
+    });
+
+    testWidgets('trend page switches between 6 and 12 months', (tester) async {
+      await initializeDateFormatting('tr_TR');
+      final previousLocale = Intl.defaultLocale;
+      Intl.defaultLocale = 'tr_TR';
+      addTearDown(() => Intl.defaultLocale = previousLocale);
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => ExpenseProvider(),
+          child: const MaterialApp(home: TrendPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Aylık ortalama'), findsOneWidget);
+      final now = DateTime.now();
+      String label(int back) => DateFormat(
+        'MMMM y',
+        'tr_TR',
+      ).format(DateTime(now.year, now.month - back));
+      expect(find.text(label(0)), findsOneWidget);
+
+      await tester.tap(find.text('12 ay'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(find.text(label(11)), findsOneWidget);
+      expect(find.byType(ChangeText), findsWidgets);
+    });
   });
 
   group('recurring', () {

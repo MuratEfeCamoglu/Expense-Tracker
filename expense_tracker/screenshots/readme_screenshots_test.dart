@@ -67,11 +67,14 @@ Future<void> _seedDemoData() async {
             : ((low + random.nextDouble() * (high - low)) * scale * 100)
                       .roundToDouble() /
                   100;
+        final day = 1 + random.nextInt(27);
+        // No entries after today, as in real use.
+        if (month == now.month && day > now.day) continue;
         await ExpenseDatabase.instance.create(
           Expense(
             category: entry.key,
             amount: amount,
-            date: DateTime(now.year, month, 1 + random.nextInt(27)),
+            date: DateTime(now.year, month, day),
             color: color,
           ),
         );
@@ -184,6 +187,14 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'En az'), '100');
     FocusManager.instance.primaryFocus?.unfocus();
     await _capture(tester, 'search_filters');
+  });
+
+  testWidgets('trend', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Trend'));
+    await _capture(tester, 'trend');
   });
 
   testWidgets('drawer', (tester) async {

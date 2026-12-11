@@ -14,6 +14,8 @@
   &nbsp;
   <img src="docs/screenshots/monthly_profile.png" alt="Aylık harcama profili" width="240" />
   &nbsp;
+  <img src="docs/screenshots/trend.png" alt="Trend grafiği" width="240" />
+  &nbsp;
   <img src="docs/screenshots/home_dark.png" alt="Ana ekran (koyu tema)" width="240" />
 </p>
 
@@ -21,6 +23,12 @@
 
 ### 📅 Aylık özet ve yıllık grafik
 Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Seçili ay vurgulanır; aylık profile geçmek için bir aya ait çubuğa ya da ay adına dokunulur.
+
+### 📉 Günlük ortalama ve ay sonu tahmini
+Ana ekranda seçilen ayın günlük ortalama harcaması gösterilir. İçinde bulunulan ayda ortalama bugüne kadarki kayıtlardan hesaplanır ve **ay sonu tahmini** bu hızla devam edildiğinde ayın nereye varacağını gösterir (ayın ilerisine tarihlenmiş kayıtlar tahminin altına inilmesini engeller). Tahmin aylık bütçeyi aşıyorsa kırmızı gösterilir ve aşım tutarı yazılır. Geçmiş aylarda tahminin yerine en çok harcama yapılan gün görünür.
+
+### 📈 Trend
+Yan menü → **Trend**, son 6 veya 12 ayın harcamasını çizgi grafikte gösterir; gelir varsa yeşil çizgiyle, aylık ortalama kesikli çizgiyle eklenir. Altındaki listede her ayın toplamı ve bir önceki aya göre değişimi yer alır.
 
 ### 💰 Gelir ve net bakiye
 Kayıt eklerken **Gider / Gelir** seçilebilir. Gelirler listede yeşil ve `+` işaretiyle görünür; grafiğe, aylık profile ve bütçelere dahil edilmez. Seçili ayda gelir varsa ana ekranda **Gelir · Gider · Net** özeti çıkar.
@@ -105,6 +113,7 @@ expense_tracker/lib/
 │   ├── expense_search.dart        # Tüm kayıtlarda arama
 │   ├── category_budgets_page.dart # Kategori başına bütçe
 │   ├── recurring_page.dart        # Tekrarlayan kayıtlar listesi
+│   ├── trend_page.dart            # 6/12 aylık trend grafiği
 │   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV, yedekleme
 ├── services/
 │   └── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
@@ -121,6 +130,7 @@ expense_tracker/lib/
     ├── comparison.dart        # Aylar arası değişim hesabı
     ├── csv.dart               # CSV üretimi
     ├── filter.dart            # Tarih / kategori / tutar filtresi
+    ├── trend.dart             # Aylık toplamlar, günlük ortalama, ay sonu tahmini
     └── format.dart            # ₺ biçimleme ve tutar ayrıştırma
 ```
 
@@ -141,6 +151,22 @@ Android release APK almak için:
 flutter build apk --release
 # çıktı: build/app/outputs/flutter-apk/app-release.apk
 ```
+
+### Release imzası
+
+`android/key.properties` yoksa release APK debug anahtarıyla imzalanır (derleme uyarı verir). Böyle bir APK mağazaya yüklenemez. Kendi anahtarınızla imzalamak için:
+
+```bash
+keytool -genkey -v -keystore android/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+
+```bash
+cp android/key.properties.example android/key.properties
+```
+
+`android/key.properties` içine şifreleri yazın. Bu dosya ve `.jks` git'e eklenmez; anahtarı ve şifreleri güvenli bir yerde yedekleyin, kaybedilirse aynı uygulama güncellenemez.
+
+CI'da imzalı APK için depoya şu GitHub Actions secret'larını ekleyin: `ANDROID_KEYSTORE_BASE64` (`base64 -w0 android/upload-keystore.jks` çıktısı), `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Secret yoksa CI debug anahtarıyla derler.
 
 Cihazdaki verileri silmeden güncellemek için APK'yı `adb install -r` ile kurun. `flutter install` önce uygulamayı kaldırdığı için cihazdaki kayıtları siler.
 
