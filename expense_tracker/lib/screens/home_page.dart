@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../providers/expense_provider.dart';
 import '../utils/format.dart';
+import '../widgets/budget_card.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
@@ -121,6 +122,16 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
+              if (provider.monthlyBudget != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                    child: BudgetCard(
+                      spent: total,
+                      budget: provider.monthlyBudget!,
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(20.0),

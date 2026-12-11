@@ -8,23 +8,40 @@ class ExpenseProvider with ChangeNotifier {
   bool _isLoading = false;
   ThemeMode _themeMode = ThemeMode.system;
   DateTime _selectedDate = DateTime.now();
+  double? _monthlyBudget;
 
   List<Expense> get expenses => _expenses;
   bool get isLoading => _isLoading;
   ThemeMode get themeMode => _themeMode;
   DateTime get selectedDate => _selectedDate;
 
+  /// Spending limit applied to every month; null when not set.
+  double? get monthlyBudget => _monthlyBudget;
+
   ExpenseProvider() {
-    _loadTheme();
+    _loadPrefs();
   }
 
-  Future<void> _loadTheme() async {
+  Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final isDark = prefs.getBool('isDarkMode');
     if (isDark != null) {
       _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
-      notifyListeners();
     }
+    _monthlyBudget = prefs.getDouble('monthlyBudget');
+    notifyListeners();
+  }
+
+  /// Pass null to remove the budget.
+  Future<void> setMonthlyBudget(double? budget) async {
+    _monthlyBudget = budget;
+    final prefs = await SharedPreferences.getInstance();
+    if (budget == null) {
+      await prefs.remove('monthlyBudget');
+    } else {
+      await prefs.setDouble('monthlyBudget', budget);
+    }
+    notifyListeners();
   }
 
   Future<void> toggleTheme(bool isDark) async {

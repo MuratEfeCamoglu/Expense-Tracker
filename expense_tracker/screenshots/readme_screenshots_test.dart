@@ -84,7 +84,10 @@ Future<void> _loadMaterialIcons() async {
 }
 
 Future<void> _pumpApp(WidgetTester tester, {bool dark = false}) async {
-  SharedPreferences.setMockInitialValues({'isDarkMode': dark});
+  SharedPreferences.setMockInitialValues({
+    'isDarkMode': dark,
+    'monthlyBudget': 30000.0,
+  });
   tester.view.physicalSize = _physicalSize;
   tester.view.devicePixelRatio = _dpr;
   tester.view.padding = const FakeViewPadding(top: 24 * _dpr);

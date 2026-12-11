@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import '../utils/format.dart';
+
+/// Shows how much of the monthly budget the selected month has used.
+class BudgetCard extends StatelessWidget {
+  final double spent;
+  final double budget;
+
+  const BudgetCard({super.key, required this.spent, required this.budget});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ratio = spent / budget;
+    final over = spent > budget;
+    final color = over
+        ? Colors.red.shade400
+        : ratio >= 0.8
+        ? Colors.orange.shade600
+        : theme.colorScheme.primary;
+    final hint = theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Aylık bütçe', style: TextStyle(fontSize: 12, color: hint)),
+              const Spacer(),
+              Text(
+                '%${(ratio * 100).round()}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0, 1).toDouble(),
+              minHeight: 8,
+              color: color,
+              backgroundColor: color.withValues(alpha: 0.15),
+              semanticsLabel: 'Bütçe kullanımı',
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text(
+                '${formatMoney(spent)} / ${formatMoney(budget)}',
+                style: const TextStyle(fontSize: 13),
+              ),
+              const Spacer(),
+              Text(
+                over
+                    ? '${formatMoney(spent - budget)} aşıldı'
+                    : '${formatMoney(budget - spent)} kaldı',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: over ? color : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

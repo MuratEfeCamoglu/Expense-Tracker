@@ -61,6 +61,21 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('isDarkMode'), isTrue);
     });
+
+    test('monthly budget loads, persists and can be removed', () async {
+      SharedPreferences.setMockInitialValues({'monthlyBudget': 5000.0});
+      final provider = ExpenseProvider();
+      await pumpEventQueue();
+      expect(provider.monthlyBudget, 5000.0);
+
+      await provider.setMonthlyBudget(7500);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getDouble('monthlyBudget'), 7500);
+
+      await provider.setMonthlyBudget(null);
+      expect(provider.monthlyBudget, isNull);
+      expect(prefs.containsKey('monthlyBudget'), isFalse);
+    });
   });
 
   group('format', () {

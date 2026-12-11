@@ -22,6 +22,9 @@
 ### 📅 Aylık özet ve yıllık grafik
 Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` oklarıyla aylar arasında gezilebilir. Altındaki yıllık bar grafikte her ay, kategorilerin renkleriyle **üst üste yığılmış** olarak gösterilir. Böylece hangi ayda neye ne kadar harcandığı tek bakışta görülür. Seçili ay vurgulanır; aylık profile geçmek için bir aya ait çubuğa ya da ay adına dokunulur.
 
+### 🎯 Aylık bütçe
+Ayarlar sayfasından aylık bir bütçe belirlenebilir. Ana ekranda seçili ay için harcanan tutar, kalan ya da aşılan miktar ve bir ilerleme çubuğu gösterilir; çubuk %80'den sonra turuncuya, bütçe aşılınca kırmızıya döner.
+
 ### 🥧 Aylık harcama profili
 Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir; grafiğin ortasında aylık toplam yer alır. Listede her kategorinin tutarı, harcama sayısı ve payı görünür. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
 
@@ -47,7 +50,7 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | Grafikler | [fl_chart](https://pub.dev/packages/fl_chart) |
 | Kaydırma aksiyonları | [flutter_slidable](https://pub.dev/packages/flutter_slidable) |
 | Renk seçici | [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) |
-| Tema tercihi | [shared_preferences](https://pub.dev/packages/shared_preferences) |
+| Tema ve bütçe tercihi | [shared_preferences](https://pub.dev/packages/shared_preferences) |
 | Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
 
 ## 📂 Proje Yapısı
@@ -65,8 +68,9 @@ expense_tracker/lib/
 │   ├── home_page.dart             # Ana ekran: aylık toplam, yıllık grafik, liste
 │   ├── monthly_profile_page.dart  # Pasta grafik ve sıralanabilir kategori listesi
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
-│   └── settings_page.dart         # Tema ayarı
+│   └── settings_page.dart         # Tema ve aylık bütçe ayarı
 ├── widgets/
+│   ├── budget_card.dart       # Aylık bütçe ilerleme kartı
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   └── custom_drawer.dart     # Yan menü
