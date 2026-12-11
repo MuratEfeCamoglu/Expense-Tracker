@@ -25,6 +25,9 @@ Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` okla
 ### 🎯 Aylık bütçe
 Ayarlar sayfasından aylık bir bütçe belirlenebilir. Ana ekranda seçili ay için harcanan tutar, kalan ya da aşılan miktar ve bir ilerleme çubuğu gösterilir; çubuk %80'den sonra turuncuya, bütçe aşılınca kırmızıya döner.
 
+### 📤 CSV dışa aktarma
+Ayarlar → **Dışa aktar (CSV)** tüm harcamaları `harcamalar_YYYY-AA-GG.csv` dosyası olarak paylaşım menüsüne gönderir (Dosyalar, Drive, e-posta…). Dosya `;` ayraçlı ve virgüllü ondalıklıdır; Türkçe Excel ve Google E-Tablolar'da doğrudan açılır.
+
 ### 🥧 Aylık harcama profili
 Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir; grafiğin ortasında aylık toplam yer alır. Listede her kategorinin tutarı, harcama sayısı ve payı görünür. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
 
@@ -51,6 +54,7 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | Kaydırma aksiyonları | [flutter_slidable](https://pub.dev/packages/flutter_slidable) |
 | Renk seçici | [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) |
 | Tema ve bütçe tercihi | [shared_preferences](https://pub.dev/packages/shared_preferences) |
+| CSV paylaşımı | [share_plus](https://pub.dev/packages/share_plus) |
 | Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
 
 ## 📂 Proje Yapısı
@@ -68,13 +72,14 @@ expense_tracker/lib/
 │   ├── home_page.dart             # Ana ekran: aylık toplam, yıllık grafik, liste
 │   ├── monthly_profile_page.dart  # Pasta grafik ve sıralanabilir kategori listesi
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
-│   └── settings_page.dart         # Tema ve aylık bütçe ayarı
+│   └── settings_page.dart         # Tema, aylık bütçe, CSV dışa aktarma
 ├── widgets/
 │   ├── budget_card.dart       # Aylık bütçe ilerleme kartı
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   └── custom_drawer.dart     # Yan menü
 └── utils/
+    ├── csv.dart               # CSV üretimi
     └── format.dart            # ₺ biçimleme ve tutar ayrıştırma
 ```
 

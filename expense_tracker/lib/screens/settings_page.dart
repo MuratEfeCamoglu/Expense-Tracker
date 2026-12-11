@@ -1,6 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
+import '../utils/csv.dart';
 import '../utils/format.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -14,6 +19,39 @@ class SettingsPage extends StatelessWidget {
       builder: (_) => _BudgetDialog(initial: provider.monthlyBudget),
     );
     if (result != null) await provider.setMonthlyBudget(result.value);
+  }
+
+  Future<void> _exportCsv(BuildContext context) async {
+    final expenses = context.read<ExpenseProvider>().expenses;
+    final messenger = ScaffoldMessenger.of(context);
+    if (expenses.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Dışa aktarılacak harcama yok')),
+      );
+      return;
+    }
+    // iPad anchors the share popover to the tapped tile.
+    final box = context.findRenderObject() as RenderBox?;
+    final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              utf8.encode(expensesToCsv(expenses)),
+              mimeType: 'text/csv',
+            ),
+          ],
+          fileNameOverrides: ['harcamalar_$stamp.csv'],
+          subject: 'Harcamalar ($stamp)',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Dışa aktarılamadı: $e')));
+    }
   }
 
   @override
@@ -43,6 +81,14 @@ class SettingsPage extends StatelessWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _editBudget(context),
+          ),
+          Builder(
+            builder: (tileContext) => ListTile(
+              leading: const Icon(Icons.file_download_outlined),
+              title: const Text('Dışa aktar (CSV)'),
+              subtitle: Text('${provider.expenses.length} harcama'),
+              onTap: () => _exportCsv(tileContext),
+            ),
           ),
         ],
       ),

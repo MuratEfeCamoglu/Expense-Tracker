@@ -1,8 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
+import 'package:expense_tracker/screens/settings_page.dart';
+import 'package:expense_tracker/utils/csv.dart';
 import 'package:expense_tracker/utils/format.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -96,5 +100,47 @@ void main() {
       );
       expect(formatMoney(1426.06), contains('₺'));
     });
+  });
+
+  group('csv', () {
+    test('sorted rows, comma decimals, hex colors, BOM', () {
+      final csv = expensesToCsv([
+        Expense(
+          category: 'Market',
+          amount: 1234.5,
+          date: DateTime(2026, 3, 2),
+          color: 0xFF4CAF50,
+        ),
+        Expense(category: 'Kira', amount: 18000, date: DateTime(2026, 3, 1)),
+      ]);
+      expect(
+        csv,
+        '\uFEFFTarih;Kategori;Tutar;Renk\r\n'
+        '2026-03-01;Kira;18000,00;#000000\r\n'
+        '2026-03-02;Market;1234,50;#4CAF50\r\n',
+      );
+    });
+
+    test('quotes separators and neutralises formulas', () {
+      final csv = expensesToCsv([
+        Expense(category: 'Yeme; "İçme"', amount: 1, date: DateTime(2026)),
+        Expense(category: '=HYPERLINK()', amount: 1, date: DateTime(2026)),
+      ]);
+      expect(csv, contains(';"Yeme; ""İçme""";'));
+      expect(csv, contains(";'=HYPERLINK();"));
+    });
+  });
+
+  testWidgets('CSV export with no expenses shows a message', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => ExpenseProvider(),
+        child: const MaterialApp(home: SettingsPage()),
+      ),
+    );
+    await tester.tap(find.text('Dışa aktar (CSV)'));
+    await tester.pump();
+    expect(find.text('Dışa aktarılacak harcama yok'), findsOneWidget);
   });
 }
