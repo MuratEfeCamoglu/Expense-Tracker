@@ -25,15 +25,14 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.50.3
+          # 3.50+ requires Gradle 9.3.1; the Android project is on 8.14.3.
+          flutter-version: 3.47.9
           channel: stable
           cache: true
 
       - run: flutter pub get
 
-      # Infos are the SDK-wide material.dart deprecation notices; warnings
-      # and errors still fail the build.
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze
 
       - run: flutter test
 
