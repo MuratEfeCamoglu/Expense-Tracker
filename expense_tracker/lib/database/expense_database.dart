@@ -109,6 +109,19 @@ CREATE TABLE expenses (
     );
   }
 
+  /// Deletes every entry and inserts [expenses] in one transaction.
+  Future<void> replaceAll(List<Expense> expenses) async {
+    final db = await instance.database;
+    await db.transaction((txn) async {
+      await txn.delete('expenses');
+      final batch = txn.batch();
+      for (final e in expenses) {
+        batch.insert('expenses', e.toMap()..remove('id'));
+      }
+      await batch.commit(noResult: true);
+    });
+  }
+
   Future<int> delete(int id) async {
     final db = await instance.database;
 

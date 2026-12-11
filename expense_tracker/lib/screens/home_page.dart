@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../providers/expense_provider.dart';
 import '../utils/format.dart';
 import '../widgets/budget_card.dart';
+import '../widgets/change_text.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
@@ -35,6 +36,11 @@ class _HomePageState extends State<HomePage> {
           final total = provider.getTotalForMonth(
             selectedDate.month,
             selectedDate.year,
+          );
+          final prevMonth = DateTime(selectedDate.year, selectedDate.month - 1);
+          final prevTotal = provider.getTotalForMonth(
+            prevMonth.month,
+            prevMonth.year,
           );
           final income = provider.getIncomeForMonth(
             selectedDate.month,
@@ -140,6 +146,39 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
+              if (prevTotal > 0)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Geçen aya göre',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.color
+                                  ?.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          const Spacer(),
+                          ChangeText(current: total, previous: prevTotal),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               if (income > 0)
                 SliverToBoxAdapter(
                   child: Padding(

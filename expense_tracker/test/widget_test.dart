@@ -3,11 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:expense_tracker/screens/settings_page.dart';
 import 'package:expense_tracker/services/notification_service.dart';
+import 'package:expense_tracker/utils/backup.dart';
 import 'package:expense_tracker/utils/budget_alert.dart';
+import 'package:expense_tracker/utils/comparison.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:expense_tracker/widgets/expense_item.dart';
 import 'package:expense_tracker/utils/csv.dart';
 import 'package:expense_tracker/utils/format.dart';
@@ -260,6 +264,97 @@ void main() {
     await tester.tap(find.text('Dışa aktar (CSV)'));
     await tester.pump();
     expect(find.text('Dışa aktarılacak harcama yok'), findsOneWidget);
+  });
+
+  group('comparison', () {
+    setUpAll(() => initializeDateFormatting('tr_TR'));
+
+    test('spendingChange shows direction, percent and amount', () {
+      expect(spendingChange(1120, 1000), startsWith('▲ %12 · +'));
+      expect(spendingChange(1120, 1000), contains('120,00'));
+      expect(spendingChange(700, 1000), startsWith('▼ %30 · −'));
+      expect(spendingChange(500, 500), 'Değişmedi');
+      expect(spendingChange(500, 0), isNull);
+    });
+
+    test('totalsByCategory sums per name', () {
+      expect(
+        totalsByCategory([
+          Expense(category: 'Market', amount: 10, date: DateTime(2026)),
+          Expense(category: 'Market', amount: 5, date: DateTime(2026)),
+          Expense(category: 'Kira', amount: 100, date: DateTime(2026)),
+        ]),
+        {'Market': 15.0, 'Kira': 100.0},
+      );
+    });
+  });
+
+  group('backup', () {
+    final backup = Backup(
+      expenses: [
+        Expense(
+          id: 9,
+          category: 'Maaş',
+          amount: 45000,
+          date: DateTime(2026, 3, 1),
+          color: 0xFF4CAF50,
+          isIncome: true,
+        ),
+        Expense(category: 'Market', amount: 12.5, date: DateTime(2026, 3, 2)),
+      ],
+      monthlyBudget: 30000,
+      categoryBudgets: {'Market': 3000},
+    );
+
+    test('round trips entries and budgets, dropping ids', () {
+      final restored = parseBackup(backupToJson(backup));
+      expect(restored.monthlyBudget, 30000);
+      expect(restored.categoryBudgets, {'Market': 3000.0});
+      expect(restored.expenses.length, 2);
+      final income = restored.expenses.first;
+      expect(income.id, isNull);
+      expect(income.isIncome, isTrue);
+      expect(income.amount, 45000);
+      expect(income.date, DateTime(2026, 3, 1));
+      expect(income.color, 0xFF4CAF50);
+      expect(restored.expenses.last.isIncome, isFalse);
+    });
+
+    test('rejects files that are not backups', () {
+      for (final text in ['', 'not json', '{"entries": []}', '[]']) {
+        expect(
+          () => parseBackup(text),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'message',
+              'Geçerli bir yedek dosyası değil',
+            ),
+          ),
+        );
+      }
+    });
+
+    test('restore replaces database entries and budgets', () async {
+      SharedPreferences.setMockInitialValues({'monthlyBudget': 1.0});
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await databaseFactory.deleteDatabase(
+        '${await databaseFactory.getDatabasesPath()}/expenses_v4.db',
+      );
+      final provider = ExpenseProvider();
+      await provider.addExpense(
+        Expense(category: 'Eski', amount: 1, date: DateTime(2025)),
+      );
+
+      await provider.restoreBackup(backup);
+      expect(provider.expenses.map((e) => e.category).toSet(), {
+        'Maaş',
+        'Market',
+      });
+      expect(provider.monthlyBudget, 30000);
+      expect(provider.categoryBudgets, {'Market': 3000.0});
+    });
   });
 
   group('search', () {

@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
+import '../utils/backup.dart';
 import '../utils/csv.dart';
 import '../utils/format.dart';
 import 'category_budgets_page.dart';
@@ -36,34 +38,112 @@ class SettingsPage extends StatelessWidget {
 
   Future<void> _exportCsv(BuildContext context) async {
     final expenses = context.read<ExpenseProvider>().expenses;
-    final messenger = ScaffoldMessenger.of(context);
     if (expenses.isEmpty) {
-      messenger.showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Dışa aktarılacak harcama yok')),
       );
       return;
     }
+    final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    await _shareFile(
+      context,
+      text: expensesToCsv(expenses),
+      mimeType: 'text/csv',
+      fileName: 'harcamalar_$stamp.csv',
+      subject: 'Harcamalar ($stamp)',
+    );
+  }
+
+  Future<void> _exportBackup(BuildContext context) async {
+    final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    await _shareFile(
+      context,
+      text: backupToJson(context.read<ExpenseProvider>().backup),
+      mimeType: 'application/json',
+      fileName: 'harcama_yedek_$stamp.json',
+      subject: 'Harcama Takibi yedeği ($stamp)',
+    );
+  }
+
+  Future<void> _restoreBackup(BuildContext context) async {
+    final provider = context.read<ExpenseProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final Backup backup;
+    try {
+      final file = await FilePicker.pickFile(
+        dialogTitle: 'Yedek dosyasını seçin',
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (file == null) return;
+      backup = parseBackup(utf8.decode(await file.readAsBytes()));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            e is FormatException ? e.message : 'Dosya okunamadı: $e',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!context.mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Yedekten geri yükle'),
+        content: Text(
+          'Yedekteki ${backup.expenses.length} kayıt ve bütçe ayarları '
+          'yüklenecek. Şu anki ${provider.expenses.length} kayıt silinecek.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('İptal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Geri yükle'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await provider.restoreBackup(backup);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('${backup.expenses.length} kayıt geri yüklendi'),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Geri yüklenemedi: $e')));
+    }
+  }
+
+  Future<void> _shareFile(
+    BuildContext context, {
+    required String text,
+    required String mimeType,
+    required String fileName,
+    required String subject,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
     // iPad anchors the share popover to the tapped tile.
     final box = context.findRenderObject() as RenderBox?;
-    final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
     try {
       await SharePlus.instance.share(
         ShareParams(
-          files: [
-            XFile.fromData(
-              utf8.encode(expensesToCsv(expenses)),
-              mimeType: 'text/csv',
-            ),
-          ],
-          fileNameOverrides: ['harcamalar_$stamp.csv'],
-          subject: 'Harcamalar ($stamp)',
+          files: [XFile.fromData(utf8.encode(text), mimeType: mimeType)],
+          fileNameOverrides: [fileName],
+          subject: subject,
           sharePositionOrigin: box == null
               ? null
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Dışa aktarılamadı: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Paylaşılamadı: $e')));
     }
   }
 
@@ -142,6 +222,20 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text('${provider.expenses.length} kayıt'),
               onTap: () => _exportCsv(tileContext),
             ),
+          ),
+          Builder(
+            builder: (tileContext) => ListTile(
+              leading: const Icon(Icons.backup_outlined),
+              title: const Text('Yedekle'),
+              subtitle: const Text('Kayıtlar ve bütçeler, JSON dosyası'),
+              onTap: () => _exportBackup(tileContext),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_backup_restore),
+            title: const Text('Yedekten geri yükle'),
+            subtitle: const Text('Mevcut kayıtların yerine geçer'),
+            onTap: () => _restoreBackup(context),
           ),
         ],
       ),

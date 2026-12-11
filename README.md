@@ -25,6 +25,9 @@ Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` okla
 ### 💰 Gelir ve net bakiye
 Kayıt eklerken **Gider / Gelir** seçilebilir. Gelirler listede yeşil ve `+` işaretiyle görünür; grafiğe, aylık profile ve bütçelere dahil edilmez. Seçili ayda gelir varsa ana ekranda **Gelir · Gider · Net** özeti çıkar.
 
+### 📈 Geçen ayla karşılaştırma
+Ana ekranda seçili ayın harcaması bir önceki ayla karşılaştırılır (`▲ %12 · +₺1.234`); artış kırmızı, azalış yeşil gösterilir. Aylık profilde aynı karşılaştırma her kategori için ayrıca yapılır; geçen ay olmayan kategoriler **Yeni** olarak işaretlenir.
+
 ### 🎯 Aylık ve kategori bütçeleri
 Ayarlar sayfasından aylık bir bütçe ve **Kategori bütçeleri** sayfasından her kategori için ayrı limit belirlenebilir. Ana ekranda her bütçe için harcanan tutar, kalan ya da aşılan miktar ve bir ilerleme çubuğu gösterilir; çubuk %80'den sonra turuncuya, bütçe aşılınca kırmızıya döner.
 
@@ -39,6 +42,9 @@ Ana ekrandaki 🔍 düğmesi tüm aylarda kategori adına veya tutara göre arar
 
 ### 📤 CSV dışa aktarma
 Ayarlar → **Dışa aktar (CSV)** tüm kayıtları `harcamalar_YYYY-AA-GG.csv` dosyası olarak paylaşım menüsüne gönderir (Dosyalar, Drive, e-posta…). Her satırda `Gelir`/`Gider` türü yer alır. Dosya `;` ayraçlı ve virgüllü ondalıklıdır; Türkçe Excel ve Google E-Tablolar'da doğrudan açılır.
+
+### 💾 Yedekleme ve geri yükleme
+Ayarlar → **Yedekle** tüm kayıtları ve bütçe ayarlarını `harcama_yedek_YYYY-AA-GG.json` dosyası olarak paylaşım menüsüne gönderir (Drive, Dosyalar, e-posta…). **Yedekten geri yükle** ile seçilen dosya, onay alındıktan sonra mevcut kayıtların yerine yüklenir. Bu sayede veriler yeni bir telefona taşınabilir.
 
 ### 🥧 Aylık harcama profili
 Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüzde olarak gösterilir; grafiğin ortasında aylık toplam yer alır. Listede her kategorinin tutarı, harcama sayısı ve payı görünür. Kategori listesi **tarih, renk, isim veya tutara** göre sıralanabilir; tarih, isim ve tutar düğmelerine tekrar dokunmak sıralamayı tersine çevirir.
@@ -69,6 +75,7 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | Renk seçici | [flutter_colorpicker](https://pub.dev/packages/flutter_colorpicker) |
 | Tema, bütçe ve bildirim tercihleri | [shared_preferences](https://pub.dev/packages/shared_preferences) |
 | CSV paylaşımı | [share_plus](https://pub.dev/packages/share_plus) |
+| Yedek dosyası seçimi | [file_picker](https://pub.dev/packages/file_picker) |
 | Bildirimler | [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications), [timezone](https://pub.dev/packages/timezone), [flutter_timezone](https://pub.dev/packages/flutter_timezone) |
 | Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
 
@@ -89,16 +96,19 @@ expense_tracker/lib/
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
 │   ├── expense_search.dart        # Tüm kayıtlarda arama
 │   ├── category_budgets_page.dart # Kategori başına bütçe
-│   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV dışa aktarma
+│   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV, yedekleme
 ├── services/
 │   └── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
 ├── widgets/
 │   ├── budget_card.dart       # Bütçe ilerleme kartı
+│   ├── change_text.dart       # Geçen aya göre değişim etiketi
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   └── custom_drawer.dart     # Yan menü
 └── utils/
+    ├── backup.dart            # JSON yedek üretme ve okuma
     ├── budget_alert.dart      # %80 / %100 eşik kontrolü
+    ├── comparison.dart        # Aylar arası değişim hesabı
     ├── csv.dart               # CSV üretimi
     └── format.dart            # ₺ biçimleme ve tutar ayrıştırma
 ```

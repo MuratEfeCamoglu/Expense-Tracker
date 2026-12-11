@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/comparison.dart';
 import '../utils/format.dart';
+import '../widgets/change_text.dart';
 
 enum SortOption {
   dateNewest,
@@ -45,6 +47,11 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
     final provider = Provider.of<ExpenseProvider>(context);
     final expenses = provider.getExpensesByMonth(widget.month, widget.year);
     final monthDate = DateTime(widget.year, widget.month);
+    final prevDate = DateTime(widget.year, widget.month - 1);
+    final prevByCategory = totalsByCategory(
+      provider.getExpensesByMonth(prevDate.month, prevDate.year),
+    );
+    final prevTotal = prevByCategory.values.fold(0.0, (a, b) => a + b);
 
     // Group expenses by category (name + color) for the chart and list
     final Map<String, Map<String, dynamic>> categoryGroups = {};
@@ -64,6 +71,9 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
       (categoryGroups[key]!['expenses'] as List<Expense>).add(expense);
       totalMonthAmount += expense.amount;
     }
+
+    // Same category can appear under several colors; compare by name.
+    final categoryTotals = totalsByCategory(expenses);
 
     // Convert to list for sorting
     List<Map<String, dynamic>> categoryList = categoryGroups.values.toList();
@@ -118,6 +128,23 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
+            if (prevTotal > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Geçen aya göre  ',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).disabledColor,
+                      ),
+                    ),
+                    ChangeText(current: totalMonthAmount, previous: prevTotal),
+                  ],
+                ),
+              ),
 
             // Pie Chart
             if (expenses.isEmpty)
@@ -268,9 +295,29 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                     '${(data['expenses'] as List).length} harcama · '
                     '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
                   ),
-                  trailing: Text(
-                    formatMoney(data['amount'] as double),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        formatMoney(data['amount'] as double),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      if (prevByCategory[data['name']] case final prev?)
+                        ChangeText(
+                          current: categoryTotals[data['name']]!,
+                          previous: prev,
+                          fontSize: 11,
+                        )
+                      else if (prevTotal > 0)
+                        Text(
+                          'Yeni',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).disabledColor,
+                          ),
+                        ),
+                    ],
                   ),
                 );
               },

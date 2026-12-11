@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
 import '../services/notification_service.dart';
+import '../utils/backup.dart';
 import '../utils/budget_alert.dart';
 import '../utils/format.dart';
 
@@ -221,6 +222,22 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<void> updateExpense(Expense expense) =>
       _writeAndAlert(expense, () => ExpenseDatabase.instance.update(expense));
+
+  /// Replaces all entries and budgets with the backup's contents.
+  Future<void> restoreBackup(Backup backup) async {
+    await ExpenseDatabase.instance.replaceAll(backup.expenses);
+    _categoryBudgets = {...backup.categoryBudgets};
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('categoryBudgets', jsonEncode(_categoryBudgets));
+    await setMonthlyBudget(backup.monthlyBudget);
+    await loadExpenses();
+  }
+
+  Backup get backup => Backup(
+    expenses: _expenses,
+    monthlyBudget: _monthlyBudget,
+    categoryBudgets: _categoryBudgets,
+  );
 
   /// Distinct category names mapped to their most recently used color,
   /// for spending or (with [income]) income entries.
