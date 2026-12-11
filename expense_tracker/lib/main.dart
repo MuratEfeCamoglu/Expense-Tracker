@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'providers/expense_provider.dart';
 import 'screens/home_page.dart';
 import 'services/app_lock.dart';
+import 'services/month_widget.dart';
 import 'services/notification_service.dart';
 import 'services/shortcuts.dart';
 import 'widgets/app_lock_gate.dart';
@@ -34,6 +35,8 @@ Future<void> main() async {
       notifier: notifier,
       authenticator: DeviceAuthenticator(),
       startLocked: prefs.getBool(ExpenseProvider.appLockKey) ?? false,
+      monthWidget: MonthWidgetUpdater(),
+      pruneReceipts: true,
     ),
   );
   try {
@@ -98,12 +101,20 @@ class MyApp extends StatelessWidget {
   final bool startLocked;
   final GlobalKey<NavigatorState>? navigatorKey;
 
+  /// Keeps the Android home screen widget current; null in tests.
+  final MonthWidgetUpdater? monthWidget;
+
+  /// Deletes orphaned receipt photos at launch; off in tests.
+  final bool pruneReceipts;
+
   const MyApp({
     super.key,
     this.navigatorKey,
     this.notifier,
     this.authenticator,
     this.startLocked = false,
+    this.monthWidget,
+    this.pruneReceipts = false,
   });
 
   @override
@@ -112,7 +123,14 @@ class MyApp extends StatelessWidget {
       providers: [
         Provider<Authenticator?>.value(value: authenticator),
         ChangeNotifierProvider(
-          create: (_) => ExpenseProvider(notifier: notifier)..start(),
+          create: (_) {
+            final provider = ExpenseProvider(notifier: notifier)
+              ..start(pruneReceipts: pruneReceipts);
+            if (monthWidget case final widget?) {
+              provider.addListener(() => widget(provider));
+            }
+            return provider;
+          },
         ),
       ],
       child: Consumer<ExpenseProvider>(
