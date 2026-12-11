@@ -24,6 +24,8 @@ class ExpenseProvider with ChangeNotifier {
   bool _budgetAlertsEnabled = true;
   TimeOfDay? _reminderTime;
   List<RecurringRule> _recurring = [];
+  bool _appLockEnabled = false;
+  bool _prefsLoaded = false;
 
   /// All entries, income included.
   List<Expense> get expenses => _expenses;
@@ -41,6 +43,12 @@ class ExpenseProvider with ChangeNotifier {
 
   /// Daily reminder time; null when the reminder is off.
   TimeOfDay? get reminderTime => _reminderTime;
+
+  /// Ask for biometrics / device PIN at launch and on return to the app.
+  bool get appLockEnabled => _appLockEnabled;
+
+  /// False until saved preferences have been read.
+  bool get prefsLoaded => _prefsLoaded;
 
   /// Monthly repeating entries, ordered by next date.
   List<RecurringRule> get recurringRules => List.unmodifiable(_recurring);
@@ -68,6 +76,8 @@ class ExpenseProvider with ChangeNotifier {
       _reminderTime = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
     }
     _recurring = _readRecurring(prefs);
+    _appLockEnabled = prefs.getBool(appLockKey) ?? false;
+    _prefsLoaded = true;
     notifyListeners();
   }
 
@@ -134,6 +144,16 @@ class ExpenseProvider with ChangeNotifier {
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('categoryBudgets', jsonEncode(_categoryBudgets));
+    notifyListeners();
+  }
+
+  /// Preferences key of the app lock; main() reads it before the first frame.
+  static const appLockKey = 'appLock';
+
+  Future<void> setAppLockEnabled(bool enabled) async {
+    _appLockEnabled = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(appLockKey, enabled);
     notifyListeners();
   }
 
@@ -230,6 +250,35 @@ class ExpenseProvider with ChangeNotifier {
 
   Future<void> addExpense(Expense expense) =>
       _writeAndAlert(expense, () => ExpenseDatabase.instance.create(expense));
+
+  /// Adds a copy of [template] dated [date] (default: now); returns it
+  /// with its new id.
+  Future<Expense> repeatEntry(Expense template, {DateTime? date}) async {
+    final entry = Expense(
+      category: template.category,
+      amount: template.amount,
+      date: date ?? DateTime.now(),
+      color: template.color,
+      isIncome: template.isIncome,
+    );
+    late Expense created;
+    await _writeAndAlert(entry, () async {
+      created = await ExpenseDatabase.instance.create(entry);
+    });
+    return created;
+  }
+
+  /// Most recently added entries with distinct category, amount and type,
+  /// newest first: candidates for one-tap re-adding.
+  List<Expense> recentTemplates({int limit = 5}) {
+    final byAdded = [..._expenses]
+      ..sort((a, b) => (b.id ?? 0).compareTo(a.id ?? 0));
+    final seen = <(String, double, bool)>{};
+    return [
+      for (final e in byAdded)
+        if (seen.add((e.category, e.amount, e.isIncome))) e,
+    ].take(limit).toList();
+  }
 
   /// Runs [write], reloads, then warns about any budget [expense] pushed past
   /// 80% or 100%. Only the real current month triggers warnings.

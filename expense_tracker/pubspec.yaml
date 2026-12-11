@@ -50,6 +50,8 @@ dependencies:
   timezone: ^0.11.2
   flutter_timezone: ^5.1.1
   file_picker: ^13.6.1
+  local_auth: ^3.0.3
+  quick_actions: ^1.1.1
 
 dev_dependencies:
   flutter_test:

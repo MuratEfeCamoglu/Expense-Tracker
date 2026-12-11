@@ -10,6 +10,7 @@ import '../widgets/change_text.dart';
 import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
+import '../widgets/quick_add_sheet.dart';
 
 import 'add_expense_page.dart';
 import 'expense_search.dart';
@@ -302,18 +303,26 @@ class _HomePageState extends State<HomePage> {
         },
       ),
       floatingActionButton: Consumer<ExpenseProvider>(
-        builder: (context, provider, child) => FloatingActionButton(
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) =>
-                    AddExpensePage(initialDate: provider.selectedDate),
-              ),
-            );
-          },
-          tooltip: 'Kayıt ekle',
-          child: const Icon(Icons.add),
+        // GestureDetector rather than tooltip: a tooltip would take the
+        // long press.
+        builder: (context, provider, child) => Semantics(
+          label: 'Kayıt ekle',
+          onLongPressHint: 'Hızlı ekle',
+          child: GestureDetector(
+            onLongPress: () => showQuickAdd(context),
+            child: FloatingActionButton(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        AddExpensePage(initialDate: provider.selectedDate),
+                  ),
+                );
+              },
+              child: const Icon(Icons.add),
+            ),
+          ),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,

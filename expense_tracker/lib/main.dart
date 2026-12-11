@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'providers/expense_provider.dart';
 import 'screens/home_page.dart';
+import 'services/app_lock.dart';
 import 'services/notification_service.dart';
+import 'services/shortcuts.dart';
+import 'widgets/app_lock_gate.dart';
 
 Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false;
@@ -21,7 +25,22 @@ Future<void> main() async {
     debugPrint('Notifications unavailable: $e');
     notifier = null;
   }
-  runApp(MyApp(notifier: notifier));
+  // Read before the first frame so a locked app never shows its data.
+  final prefs = await SharedPreferences.getInstance();
+  final navigatorKey = GlobalKey<NavigatorState>();
+  runApp(
+    MyApp(
+      navigatorKey: navigatorKey,
+      notifier: notifier,
+      authenticator: DeviceAuthenticator(),
+      startLocked: prefs.getBool(ExpenseProvider.appLockKey) ?? false,
+    ),
+  );
+  try {
+    await setUpShortcuts(navigatorKey);
+  } catch (e) {
+    debugPrint('Shortcuts unavailable: $e');
+  }
 }
 
 ThemeData buildTheme(Brightness brightness) {
@@ -74,12 +93,24 @@ ThemeData buildTheme(Brightness brightness) {
 class MyApp extends StatelessWidget {
   final AppNotifier? notifier;
 
-  const MyApp({super.key, this.notifier});
+  /// Null turns the app lock off (tests, screenshots).
+  final Authenticator? authenticator;
+  final bool startLocked;
+  final GlobalKey<NavigatorState>? navigatorKey;
+
+  const MyApp({
+    super.key,
+    this.navigatorKey,
+    this.notifier,
+    this.authenticator,
+    this.startLocked = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        Provider<Authenticator?>.value(value: authenticator),
         ChangeNotifierProvider(
           create: (_) => ExpenseProvider(notifier: notifier)..start(),
         ),
@@ -87,6 +118,7 @@ class MyApp extends StatelessWidget {
       child: Consumer<ExpenseProvider>(
         builder: (context, provider, child) {
           return MaterialApp(
+            navigatorKey: navigatorKey,
             title: 'Harcama Takibi',
             debugShowCheckedModeBanner: false,
             locale: const Locale('tr', 'TR'),
@@ -96,6 +128,16 @@ class MyApp extends StatelessWidget {
             darkTheme: buildTheme(Brightness.dark),
             themeMode: provider.themeMode,
             home: const HomePage(),
+            builder: authenticator == null
+                ? null
+                : (context, child) => AppLockGate(
+                    // Prefs load asynchronously; until then trust main().
+                    enabled: provider.prefsLoaded
+                        ? provider.appLockEnabled
+                        : startLocked,
+                    authenticator: authenticator!,
+                    child: child!,
+                  ),
           );
         },
       ),

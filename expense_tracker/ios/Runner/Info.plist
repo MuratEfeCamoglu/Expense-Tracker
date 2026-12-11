@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Uygulama kilidini Face ID ile açmak için</string>
 	<key>CFBundleDisplayName</key>
 	<string>Expense Tracker</string>
 	<key>CFBundleExecutable</key>

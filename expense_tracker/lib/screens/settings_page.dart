@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
+import '../services/app_lock.dart';
 import '../utils/backup.dart';
 import '../utils/csv.dart';
 import '../utils/format.dart';
@@ -14,6 +15,26 @@ import 'recurring_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
+  Future<void> _setAppLock(
+    BuildContext context,
+    Authenticator auth,
+    bool on,
+  ) async {
+    final provider = context.read<ExpenseProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    if (on && !await auth.isAvailable()) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Önce cihazda ekran kilidi veya parmak izi ayarlayın'),
+        ),
+      );
+      return;
+    }
+    // Confirm both ways, so someone else can't switch it off.
+    if (!await auth.authenticate()) return;
+    await provider.setAppLockEnabled(on);
+  }
 
   Future<void> _editBudget(BuildContext context) async {
     final provider = context.read<ExpenseProvider>();
@@ -205,6 +226,16 @@ class SettingsPage extends StatelessWidget {
               MaterialPageRoute(builder: (_) => const RecurringPage()),
             ),
           ),
+          if (context.read<Authenticator?>() case final auth?)
+            SwitchListTile(
+              secondary: const Icon(Icons.lock_outline),
+              title: const Text('Uygulama kilidi'),
+              subtitle: const Text(
+                'Açılışta parmak izi, yüz veya ekran kilidi',
+              ),
+              value: provider.appLockEnabled,
+              onChanged: (on) => _setAppLock(context, auth, on),
+            ),
           SwitchListTile(
             secondary: const Icon(Icons.notifications_active_outlined),
             title: const Text('Bütçe uyarıları'),

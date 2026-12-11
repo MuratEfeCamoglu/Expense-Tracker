@@ -9,8 +9,14 @@ import '../utils/format.dart';
 class AddExpensePage extends StatefulWidget {
   final Expense? expenseToEdit;
   final DateTime? initialDate;
+  final bool initialIsIncome;
 
-  const AddExpensePage({super.key, this.expenseToEdit, this.initialDate});
+  const AddExpensePage({
+    super.key,
+    this.expenseToEdit,
+    this.initialDate,
+    this.initialIsIncome = false,
+  });
 
   @override
   State<AddExpensePage> createState() => _AddExpensePageState();
@@ -30,6 +36,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
     // Prioritize edit date -> passed initial date -> current date
     _selectedDate =
         widget.expenseToEdit?.date ?? widget.initialDate ?? DateTime.now();
+    _isIncome = widget.initialIsIncome;
     if (widget.expenseToEdit != null) {
       _amountController.text = widget.expenseToEdit!.amount
           .toStringAsFixed(2)

@@ -65,6 +65,12 @@ Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüz
 ### ➕ Harcama ekleme ve düzenleme
 Her harcamanın bir tutarı (₺, `42,50` ya da `42.50` biçiminde), bir kategori adı, bir kategori rengi ve bir tarihi vardır. Daha önce kullanılan kategoriler alanın altında listelenir; birine dokunmak adını ve rengini doldurur. Listedeki bir kayda dokunarak ya da sola kaydırarak **düzenleyebilir** ✏️, kaydırıp **silebilirsiniz** 🗑️; silme işlemi çıkan bildirimdeki **Geri al** ile geri alınabilir.
 
+### ⚡ Hızlı ekleme
+Ana ekrandaki **+** düğmesine uzun basınca son kullanılan kayıtlar (kategori + tutar) listelenir; birine dokunmak onu bugünün tarihiyle tekrar ekler, çıkan bildirimdeki **Geri al** kaydı siler. Android'de uygulama simgesine uzun basınca **Harcama ekle** ve **Gelir ekle** kısayolları doğrudan ekleme ekranını açar.
+
+### 🔒 Uygulama kilidi
+Ayarlar → **Uygulama kilidi** açıkken uygulama açılışta ve arka plandan dönüşte parmak izi, yüz tanıma veya cihazın ekran kilidi (PIN/desen) ister. Açmak ve kapatmak da doğrulama gerektirir; cihazda ekran kilidi yoksa açılamaz.
+
 ### 🌗 Açık ve koyu tema
 Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden açıldığında da korunur.
 
@@ -92,6 +98,8 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | CSV paylaşımı | [share_plus](https://pub.dev/packages/share_plus) |
 | Yedek dosyası seçimi | [file_picker](https://pub.dev/packages/file_picker) |
 | Bildirimler | [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications), [timezone](https://pub.dev/packages/timezone), [flutter_timezone](https://pub.dev/packages/flutter_timezone) |
+| Uygulama kilidi | [local_auth](https://pub.dev/packages/local_auth) |
+| Simge kısayolları | [quick_actions](https://pub.dev/packages/quick_actions) |
 | Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
 
 ## 📂 Proje Yapısı
@@ -116,13 +124,17 @@ expense_tracker/lib/
 │   ├── trend_page.dart            # 6/12 aylık trend grafiği
 │   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV, yedekleme
 ├── services/
-│   └── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
+│   ├── app_lock.dart              # Biyometrik / ekran kilidi doğrulaması
+│   ├── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
+│   └── shortcuts.dart             # Uygulama simgesi kısayolları
 ├── widgets/
+│   ├── app_lock_gate.dart     # Kilit ekranı (açılış ve arka plandan dönüş)
 │   ├── budget_card.dart       # Bütçe ilerleme kartı
 │   ├── change_text.dart       # Geçen aya göre değişim etiketi
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   ├── filter_sheet.dart      # Arama filtreleri paneli
+│   ├── quick_add_sheet.dart   # Uzun basınca açılan hızlı ekleme paneli
 │   └── custom_drawer.dart     # Yan menü
 └── utils/
     ├── backup.dart            # JSON yedek üretme ve okuma
@@ -144,6 +156,8 @@ flutter pub get      # bağımlılıkları pubspec.lock'taki sürümlerle yükle
 flutter run          # bağlı cihazda veya emülatörde çalıştır
 flutter test         # testleri çalıştır
 ```
+
+Testler `test/` altında: `widget_test.dart` (model, yardımcılar, ekranlar), `data_layer_test.dart` (gerçek SQLite üzerinde veritabanı CRUD'u, v3 → v4 göçü, provider sorguları, bütçe uyarıları, hızlı ekleme), `app_lock_test.dart` (kilit ekranı davranışı). Veritabanı testleri `sqflite_common_ffi` ile geçici bir klasörde çalışır; cihaz gerekmez.
 
 Android release APK almak için:
 
