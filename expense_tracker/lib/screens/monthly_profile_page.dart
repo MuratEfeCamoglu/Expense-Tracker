@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../utils/comparison.dart';
+import '../utils/format.dart';
+import '../widgets/change_text.dart';
 
 enum SortOption {
   dateNewest,
@@ -32,11 +35,23 @@ class MonthlyProfilePage extends StatefulWidget {
 class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
   SortOption _currentSort = SortOption.dateNewest;
 
+  /// Shows which way a two-way sort currently points.
+  String _arrow(String label, SortOption down, SortOption up) {
+    if (_currentSort == down) return '$label ↓';
+    if (_currentSort == up) return '$label ↑';
+    return label;
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<ExpenseProvider>(context);
     final expenses = provider.getExpensesByMonth(widget.month, widget.year);
     final monthDate = DateTime(widget.year, widget.month);
+    final prevDate = DateTime(widget.year, widget.month - 1);
+    final prevByCategory = totalsByCategory(
+      provider.getExpensesByMonth(prevDate.month, prevDate.year),
+    );
+    final prevTotal = prevByCategory.values.fold(0.0, (a, b) => a + b);
 
     // Group expenses by category (name + color) for the chart and list
     final Map<String, Map<String, dynamic>> categoryGroups = {};
@@ -56,6 +71,9 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
       (categoryGroups[key]!['expenses'] as List<Expense>).add(expense);
       totalMonthAmount += expense.amount;
     }
+
+    // Same category can appear under several colors; compare by name.
+    final categoryTotals = totalsByCategory(expenses);
 
     // Convert to list for sorting
     List<Map<String, dynamic>> categoryList = categoryGroups.values.toList();
@@ -99,51 +117,92 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
     });
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('${DateFormat('MMMM yyyy').format(monthDate)} Profile'),
-      ),
+      appBar: AppBar(title: Text(DateFormat('MMMM yyyy').format(monthDate))),
       body: SingleChildScrollView(
         child: Column(
           children: [
             const Padding(
               padding: EdgeInsets.all(16.0),
               child: Text(
-                'Monthly Spending Profile',
+                'Harcama Dağılımı',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
             ),
+            if (prevTotal > 0)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Geçen aya göre  ',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(context).disabledColor,
+                      ),
+                    ),
+                    ChangeText(current: totalMonthAmount, previous: prevTotal),
+                  ],
+                ),
+              ),
 
             // Pie Chart
             if (expenses.isEmpty)
               const SizedBox(
                 height: 200,
-                child: Center(child: Text('No expenses this month')),
+                child: Center(child: Text('Bu ay henüz harcama yok')),
               )
             else
               SizedBox(
                 height: 250,
-                child: PieChart(
-                  PieChartData(
-                    sectionsSpace: 2,
-                    centerSpaceRadius: 40,
-                    sections: categoryList.map((data) {
-                      final amount = data['amount'] as double;
-                      final percentage = (amount / totalMonthAmount) * 100;
-                      return PieChartSectionData(
-                        color: Color(data['color']),
-                        value: amount,
-                        title: '${percentage.toStringAsFixed(1)}%',
-                        radius: 80,
-                        titleStyle: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Toplam',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).hintColor,
+                          ),
                         ),
-                        badgeWidget: _Badge(data['name'], percentage),
-                        badgePositionPercentageOffset: 1.2,
-                      );
-                    }).toList(),
-                  ),
+                        Text(
+                          formatMoney(totalMonthAmount),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    PieChart(
+                      PieChartData(
+                        sectionsSpace: 2,
+                        centerSpaceRadius: 56,
+                        sections: categoryList.map((data) {
+                          final amount = data['amount'] as double;
+                          final percentage = (amount / totalMonthAmount) * 100;
+                          return PieChartSectionData(
+                            color: Color(data['color']),
+                            value: amount,
+                            title:
+                                '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
+                            radius: 64,
+                            showTitle: percentage >= 5,
+                            titleStyle: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                            badgeWidget: _Badge(data['name'], percentage),
+                            badgePositionPercentageOffset: 1.25,
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -156,7 +215,11 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
               child: Row(
                 children: [
                   _FilterButton(
-                    label: 'Date',
+                    label: _arrow(
+                      'Tarih',
+                      SortOption.dateNewest,
+                      SortOption.dateOldest,
+                    ),
                     isSelected:
                         _currentSort == SortOption.dateNewest ||
                         _currentSort == SortOption.dateOldest,
@@ -170,14 +233,14 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                   ),
                   const SizedBox(width: 8),
                   _FilterButton(
-                    label: 'Color',
+                    label: 'Renk',
                     isSelected: _currentSort == SortOption.color,
                     onTap: () =>
                         setState(() => _currentSort = SortOption.color),
                   ),
                   const SizedBox(width: 8),
                   _FilterButton(
-                    label: 'Name',
+                    label: _arrow('İsim', SortOption.nameAZ, SortOption.nameZA),
                     isSelected:
                         _currentSort == SortOption.nameAZ ||
                         _currentSort == SortOption.nameZA,
@@ -191,7 +254,11 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                   ),
                   const SizedBox(width: 8),
                   _FilterButton(
-                    label: 'Amount',
+                    label: _arrow(
+                      'Tutar',
+                      SortOption.amountHigh,
+                      SortOption.amountLow,
+                    ),
                     isSelected:
                         _currentSort == SortOption.amountHigh ||
                         _currentSort == SortOption.amountLow,
@@ -224,9 +291,33 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                     radius: 8,
                   ),
                   title: Text(data['name']),
-                  trailing: Text(
-                    '%${percentage.toStringAsFixed(1)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  subtitle: Text(
+                    '${(data['expenses'] as List).length} harcama · '
+                    '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        formatMoney(data['amount'] as double),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      if (prevByCategory[data['name']] case final prev?)
+                        ChangeText(
+                          current: categoryTotals[data['name']]!,
+                          previous: prev,
+                          fontSize: 11,
+                        )
+                      else if (prevTotal > 0)
+                        Text(
+                          'Yeni',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Theme.of(context).disabledColor,
+                          ),
+                        ),
+                    ],
                   ),
                 );
               },
@@ -252,11 +343,11 @@ class _FilterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
+    return ChoiceChip(
       label: Text(label),
-      backgroundColor: isSelected ? Colors.black : Colors.grey[200],
-      labelStyle: TextStyle(color: isSelected ? Colors.white : Colors.black),
-      onPressed: onTap,
+      selected: isSelected,
+      showCheckmark: false,
+      onSelected: (_) => onTap(),
     );
   }
 }
@@ -269,16 +360,17 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.8),
+        color: theme.cardColor.withValues(alpha: 0.9),
         borderRadius: BorderRadius.circular(4),
         boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)],
       ),
       child: Text(
         text,
-        style: const TextStyle(fontSize: 10, color: Colors.black),
+        style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurface),
       ),
     );
   }

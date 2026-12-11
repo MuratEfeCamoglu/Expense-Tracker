@@ -1,19 +1,25 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import '../utils/format.dart';
 
 class ExpenseChart extends StatelessWidget {
   final Map<int, List<Map<String, dynamic>>> monthlySegments;
   final Function(int month)? onMonthProfileTap;
+  final int? selectedMonth;
 
   const ExpenseChart({
     super.key,
     required this.monthlySegments,
+    this.selectedMonth,
     this.onMonthProfileTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+    final ink = Theme.of(context).colorScheme.primary;
+    final track = isDarkMode ? Colors.grey[800] : Colors.grey[200];
 
     // Find max value for Y-axis normalization
     double maxY = 0;
@@ -27,21 +33,30 @@ class ExpenseChart extends StatelessWidget {
     if (maxY == 0) maxY = 100;
 
     return SizedBox(
-      height: 250, // Increased height for buttons
+      height: 230,
       child: BarChart(
+        // Bars ease to new heights when entries or the year change.
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
         BarChartData(
           maxY: maxY * 1.2,
           minY: 0,
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           barTouchData: BarTouchData(
+            touchCallback: (event, response) {
+              final spot = response?.spot;
+              if (event is FlTapUpEvent && spot != null) {
+                onMonthProfileTap?.call(spot.touchedBarGroup.x);
+              }
+            },
             touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => Colors.blueGrey,
+              getTooltipColor: (_) => ink,
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 return BarTooltipItem(
-                  '\$${rod.toY.toStringAsFixed(0)}',
-                  const TextStyle(
-                    color: Colors.white,
+                  formatMoney(rod.toY),
+                  TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
                     fontWeight: FontWeight.bold,
                   ),
                 );
@@ -62,66 +77,32 @@ class ExpenseChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 60,
+                reservedSize: 32,
                 getTitlesWidget: (value, meta) {
-                  const style = TextStyle(
-                    color: Colors.grey,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  );
-                  const labels = [
-                    'J',
-                    'F',
-                    'M',
-                    'A',
-                    'M',
-                    'J',
-                    'J',
-                    'A',
-                    'S',
-                    'O',
-                    'N',
-                    'D',
-                  ];
-                  final index = value.toInt() - 1;
-                  if (index >= 0 && index < 12) {
-                    return SideTitleWidget(
-                      axisSide: meta.axisSide,
-                      space: 4,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(labels[index], style: style),
-                          const SizedBox(height: 2),
-                          InkWell(
-                            onTap: () {
-                              if (onMonthProfileTap != null) {
-                                onMonthProfileTap!(index + 1);
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: isDarkMode
-                                    ? Colors.grey[800]
-                                    : Colors.grey[200],
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.remove_red_eye,
-                                size: 14,
-                                color: isDarkMode
-                                    ? Colors.white70
-                                    : Colors.black54,
-                              ),
-                            ),
+                  final month = value.toInt();
+                  if (month < 1 || month > 12) return const SizedBox.shrink();
+                  final selected = month == selectedMonth;
+                  return SideTitleWidget(
+                    axisSide: meta.axisSide,
+                    space: 6,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onMonthProfileTap?.call(month),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          DateFormat('MMM').format(DateTime(2000, month)),
+                          style: TextStyle(
+                            color: selected ? ink : Colors.grey,
+                            fontWeight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            fontSize: 11,
                           ),
-                        ],
+                        ),
                       ),
-                    );
-                  }
-                  return const SizedBox.shrink();
+                    ),
+                  );
                 },
               ),
             ),
@@ -157,7 +138,9 @@ class ExpenseChart extends StatelessWidget {
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: maxY * 1.2,
-                    color: isDarkMode ? Colors.grey[800] : Colors.grey[200],
+                    color: month == selectedMonth
+                        ? ink.withValues(alpha: 0.12)
+                        : track,
                   ),
                 ),
               ],

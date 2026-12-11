@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="month_widget_label">Bu ay</string>
+    <string name="month_widget_description">Bu ayın harcaması ve kalan bütçe</string>
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_text">#FF000000</color>
+    <color name="widget_muted">#FF6E6E73</color>
+    <color name="widget_over">#FFD32F2F</color>
+</resources>
