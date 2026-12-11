@@ -25,6 +25,9 @@ Ana ekranın üstünde seçili ayın toplam harcaması yer alır; `‹ ›` okla
 ### 🎯 Aylık bütçe
 Ayarlar sayfasından aylık bir bütçe belirlenebilir. Ana ekranda seçili ay için harcanan tutar, kalan ya da aşılan miktar ve bir ilerleme çubuğu gösterilir; çubuk %80'den sonra turuncuya, bütçe aşılınca kırmızıya döner.
 
+### 🔍 Arama
+Ana ekrandaki 🔍 düğmesi tüm aylarda kategori adına veya tutara göre arar; sonuçlar yazdıkça güncellenir, eşleşen harcama sayısı ve toplamı gösterilir. Büyük/küçük harf ve `İ/I/ı/i` farkı gözetilmez. Sonuçlar da kaydırılarak düzenlenebilir veya silinebilir.
+
 ### 📤 CSV dışa aktarma
 Ayarlar → **Dışa aktar (CSV)** tüm harcamaları `harcamalar_YYYY-AA-GG.csv` dosyası olarak paylaşım menüsüne gönderir (Dosyalar, Drive, e-posta…). Dosya `;` ayraçlı ve virgüllü ondalıklıdır; Türkçe Excel ve Google E-Tablolar'da doğrudan açılır.
 
@@ -39,6 +42,8 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 
 <p align="center">
   <img src="docs/screenshots/add_expense.png" alt="Harcama ekleme ekranı" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/search.png" alt="Arama" width="240" />
   &nbsp;
   <img src="docs/screenshots/drawer.png" alt="Yan menü" width="240" />
 </p>
@@ -72,6 +77,7 @@ expense_tracker/lib/
 │   ├── home_page.dart             # Ana ekran: aylık toplam, yıllık grafik, liste
 │   ├── monthly_profile_page.dart  # Pasta grafik ve sıralanabilir kategori listesi
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
+│   ├── expense_search.dart        # Tüm harcamalarda arama
 │   └── settings_page.dart         # Tema, aylık bütçe, CSV dışa aktarma
 ├── widgets/
 │   ├── budget_card.dart       # Aylık bütçe ilerleme kartı

@@ -9,6 +9,7 @@ import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
 
 import 'add_expense_page.dart';
+import 'expense_search.dart';
 import 'monthly_profile_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -47,6 +48,16 @@ class _HomePageState extends State<HomePage> {
                     onPressed: () => Scaffold.of(context).openDrawer(),
                   ),
                 ),
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.search),
+                    tooltip: 'Ara',
+                    onPressed: () => showSearch(
+                      context: context,
+                      delegate: ExpenseSearchDelegate(),
+                    ),
+                  ),
+                ],
                 flexibleSpace: FlexibleSpaceBar(
                   centerTitle: true,
                   titlePadding: const EdgeInsets.only(bottom: 16),
@@ -193,31 +204,8 @@ class _HomePageState extends State<HomePage> {
                     final expense = expenses[index];
                     return ExpenseItem(
                       expense: expense,
-                      onDelete: (context) async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        await provider.deleteExpense(expense.id!);
-                        messenger
-                          ..hideCurrentSnackBar()
-                          ..showSnackBar(
-                            SnackBar(
-                              content: Text('"${expense.category}" silindi'),
-                              action: SnackBarAction(
-                                label: 'Geri al',
-                                // Re-inserts with the same id.
-                                onPressed: () => provider.addExpense(expense),
-                              ),
-                            ),
-                          );
-                      },
-                      onEdit: (context) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                AddExpensePage(expenseToEdit: expense),
-                          ),
-                        );
-                      },
+                      onDelete: (context) => deleteWithUndo(context, expense),
+                      onEdit: (context) => openEditPage(context, expense),
                     );
                   }, childCount: expenses.length),
                 ),

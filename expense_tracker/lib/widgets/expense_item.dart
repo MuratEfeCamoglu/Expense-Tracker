@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../models/expense.dart';
+import '../providers/expense_provider.dart';
+import '../screens/add_expense_page.dart';
 import '../utils/format.dart';
 
 class ExpenseItem extends StatelessWidget {
@@ -119,4 +122,32 @@ class ExpenseItem extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Deletes [expense] and offers to restore it from a snackbar.
+Future<void> deleteWithUndo(BuildContext context, Expense expense) async {
+  final provider = context.read<ExpenseProvider>();
+  final messenger = ScaffoldMessenger.of(context);
+  await provider.deleteExpense(expense.id!);
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text('"${expense.category}" silindi'),
+        action: SnackBarAction(
+          label: 'Geri al',
+          // Re-inserts with the same id.
+          onPressed: () => provider.addExpense(expense),
+        ),
+      ),
+    );
+}
+
+void openEditPage(BuildContext context, Expense expense) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => AddExpensePage(expenseToEdit: expense),
+    ),
+  );
 }

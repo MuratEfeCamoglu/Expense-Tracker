@@ -155,6 +155,15 @@ void main() {
     await _capture(tester, 'add_expense');
   });
 
+  testWidgets('search', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'market');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _capture(tester, 'search');
+  });
+
   testWidgets('drawer', (tester) async {
     await _pumpApp(tester, dark: true);
     await tester.tap(find.byIcon(Icons.menu));

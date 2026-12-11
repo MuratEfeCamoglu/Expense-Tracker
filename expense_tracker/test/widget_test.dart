@@ -143,4 +143,28 @@ void main() {
     await tester.pump();
     expect(find.text('Dışa aktarılacak harcama yok'), findsOneWidget);
   });
+
+  group('search', () {
+    setUpAll(() => initializeDateFormatting('tr_TR'));
+
+    final all = [
+      Expense(category: 'Yeme-İçme', amount: 245.08, date: DateTime(2026)),
+      Expense(category: 'Market', amount: 911.79, date: DateTime(2026)),
+      Expense(category: 'Ulaşım', amount: 60, date: DateTime(2026)),
+    ];
+
+    test('matches regardless of case and dotted/dotless i', () {
+      expect(searchExpenses(all, 'içme').single.category, 'Yeme-İçme');
+      expect(searchExpenses(all, 'IÇME').single.category, 'Yeme-İçme');
+      expect(searchExpenses(all, 'MARK').single.category, 'Market');
+      expect(searchExpenses(all, 'ulaşım').single.category, 'Ulaşım');
+    });
+
+    test('matches amounts and ignores blank queries', () {
+      expect(searchExpenses(all, '911').single.category, 'Market');
+      expect(searchExpenses(all, '245,08').single.category, 'Yeme-İçme');
+      expect(searchExpenses(all, '   '), isEmpty);
+      expect(searchExpenses(all, 'kira'), isEmpty);
+    });
+  });
 }

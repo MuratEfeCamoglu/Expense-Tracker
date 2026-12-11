@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
+import '../utils/format.dart';
 
 class ExpenseProvider with ChangeNotifier {
   List<Expense> _expenses = [];
@@ -153,3 +154,19 @@ class ExpenseProvider with ChangeNotifier {
     return totals;
   }
 }
+
+/// Case- and dotted/dotless-i-insensitive match on category name or amount.
+List<Expense> searchExpenses(List<Expense> all, String query) {
+  final q = _fold(query.trim());
+  if (q.isEmpty) return [];
+  return all
+      .where(
+        (e) =>
+            _fold(e.category).contains(q) ||
+            formatMoney(e.amount).contains(query.trim()),
+      )
+      .toList();
+}
+
+// Dart lowercases "İ" to "i̇" (with a combining dot), so fold all i forms.
+String _fold(String s) => s.replaceAll(RegExp('[İIı]'), 'i').toLowerCase();
