@@ -21,6 +21,13 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    lint {
+        // AGP 9.3 lint crashes (CommentDetector) analysing image_picker_android
+        // during the release build's lintVital step. `flutter analyze` and the
+        // tests in CI cover the Dart code; Android lint can still be run by hand.
+        checkReleaseBuilds = false
+    }
+
     compileOptions {
         // Required by flutter_local_notifications.
         isCoreLibraryDesugaringEnabled = true
