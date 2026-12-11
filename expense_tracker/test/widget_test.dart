@@ -205,9 +205,9 @@ void main() {
       ]);
       expect(
         csv,
-        '\uFEFFTarih;Tür;Kategori;Tutar;Renk\r\n'
-        '2026-03-01;Gider;Kira;18000,00;#000000\r\n'
-        '2026-03-02;Gider;Market;1234,50;#4CAF50\r\n',
+        '\uFEFFTarih;Tür;Kategori;Tutar;Renk;Döviz tutarı;Döviz\r\n'
+        '2026-03-01;Gider;Kira;18000,00;#000000;;\r\n'
+        '2026-03-02;Gider;Market;1234,50;#4CAF50;;\r\n',
       );
     });
 

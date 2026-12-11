@@ -6,6 +6,7 @@ import '../database/expense_database.dart';
 import '../models/expense.dart';
 import '../models/recurring.dart';
 import '../services/notification_service.dart';
+import '../services/receipts.dart';
 import '../utils/backup.dart';
 import '../utils/budget_alert.dart';
 import '../utils/format.dart';
@@ -21,6 +22,7 @@ class ExpenseProvider with ChangeNotifier {
   DateTime _selectedDate = DateTime.now();
   double? _monthlyBudget;
   Map<String, double> _categoryBudgets = {};
+  final Map<String, double> _rates = {};
   bool _budgetAlertsEnabled = true;
   TimeOfDay? _reminderTime;
   List<RecurringRule> _recurring = [];
@@ -77,6 +79,9 @@ class ExpenseProvider with ChangeNotifier {
     }
     _recurring = _readRecurring(prefs);
     _appLockEnabled = prefs.getBool(appLockKey) ?? false;
+    for (final c in currencySymbols.keys) {
+      if (prefs.getDouble('rate_$c') case final rate?) _rates[c] = rate;
+    }
     _prefsLoaded = true;
     notifyListeners();
   }
@@ -101,7 +106,7 @@ class ExpenseProvider with ChangeNotifier {
 
   /// Adds the entries of every recurring rule that fell due up to [now],
   /// then loads all entries. Call at startup.
-  Future<void> start({DateTime? now}) async {
+  Future<void> start({DateTime? now, bool pruneReceipts = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final rules = <RecurringRule>[];
@@ -119,6 +124,16 @@ class ExpenseProvider with ChangeNotifier {
       debugPrint('Error adding recurring entries: $e');
     }
     await loadExpenses();
+    if (pruneReceipts) {
+      try {
+        await Receipts.prune({
+          for (final e in _expenses)
+            if (e.receipt case final r?) r,
+        });
+      } catch (e) {
+        debugPrint('Receipt cleanup failed: $e');
+      }
+    }
   }
 
   /// Adds [expense] and repeats it on the same day of every following month.
@@ -149,6 +164,15 @@ class ExpenseProvider with ChangeNotifier {
 
   /// Preferences key of the app lock; main() reads it before the first frame.
   static const appLockKey = 'appLock';
+
+  /// Last ₺ rate used for [currency], offered for the next entry.
+  double? rateFor(String currency) => _rates[currency];
+
+  Future<void> setRate(String currency, double rate) async {
+    _rates[currency] = rate;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('rate_$currency', rate);
+  }
 
   Future<void> setAppLockEnabled(bool enabled) async {
     _appLockEnabled = enabled;
@@ -260,6 +284,8 @@ class ExpenseProvider with ChangeNotifier {
       date: date ?? DateTime.now(),
       color: template.color,
       isIncome: template.isIncome,
+      currency: template.currency,
+      originalAmount: template.originalAmount,
     );
     late Expense created;
     await _writeAndAlert(entry, () async {

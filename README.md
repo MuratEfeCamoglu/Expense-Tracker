@@ -65,6 +65,15 @@ Seçilen ayın harcamaları kategorilere göre gruplanır ve pasta grafikte yüz
 ### ➕ Harcama ekleme ve düzenleme
 Her harcamanın bir tutarı (₺, `42,50` ya da `42.50` biçiminde), bir kategori adı, bir kategori rengi ve bir tarihi vardır. Daha önce kullanılan kategoriler alanın altında listelenir; birine dokunmak adını ve rengini doldurur. Listedeki bir kayda dokunarak ya da sola kaydırarak **düzenleyebilir** ✏️, kaydırıp **silebilirsiniz** 🗑️; silme işlemi çıkan bildirimdeki **Geri al** ile geri alınabilir.
 
+### 💱 Döviz
+Tutar alanının solundaki simgeye dokunarak **₺, $ veya €** seçilir. Döviz seçilince "1 $ = ? ₺" kuru sorulur (son girilen kur hatırlanır) ve kayıt ₺ karşılığıyla saklanır; toplamlar, grafikler ve bütçeler ₺ üzerinden çalışır. Listede ₺ tutarın altında ödenen döviz tutarı görünür. Kur internetten çekilmez.
+
+### 🧾 Fiş fotoğrafı
+Ekleme/düzenleme ekranından kamerayla çekilen ya da galeriden seçilen fiş kayda eklenir; listede küçük resmi görünür, dokununca büyütülebilir tam ekran açılır. Fotoğraflar uygulamanın kendi klasöründe tutulur; kaydı silinen fotoğraflar sonraki açılışta temizlenir. Fotoğraflar JSON yedeğine **dahil değildir**.
+
+### 📱 Ana ekran widget'ı (Android)
+Ana ekrana eklenen **Bu ay** widget'ı bu ayın harcamasını ve aylık bütçe varsa kalan (ya da aşılan) tutarı gösterir; dokununca uygulama açılır. Uygulama her kayıt veya bütçe değişikliğinde widget'ı günceller; yeni ay, uygulama açıldığında yansır.
+
 ### ⚡ Hızlı ekleme
 Ana ekrandaki **+** düğmesine uzun basınca son kullanılan kayıtlar (kategori + tutar) listelenir; birine dokunmak onu bugünün tarihiyle tekrar ekler, çıkan bildirimdeki **Geri al** kaydı siler. Android'de uygulama simgesine uzun basınca **Harcama ekle** ve **Gelir ekle** kısayolları doğrudan ekleme ekranını açar.
 
@@ -98,6 +107,7 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
 | CSV paylaşımı | [share_plus](https://pub.dev/packages/share_plus) |
 | Yedek dosyası seçimi | [file_picker](https://pub.dev/packages/file_picker) |
 | Bildirimler | [flutter_local_notifications](https://pub.dev/packages/flutter_local_notifications), [timezone](https://pub.dev/packages/timezone), [flutter_timezone](https://pub.dev/packages/flutter_timezone) |
+| Fiş fotoğrafı | [image_picker](https://pub.dev/packages/image_picker), [path_provider](https://pub.dev/packages/path_provider) |
 | Uygulama kilidi | [local_auth](https://pub.dev/packages/local_auth) |
 | Simge kısayolları | [quick_actions](https://pub.dev/packages/quick_actions) |
 | Yazı tipi | [Inter](https://rsms.me/inter/) (uygulamaya gömülü, [google_fonts](https://pub.dev/packages/google_fonts) ile) |
@@ -125,7 +135,9 @@ expense_tracker/lib/
 │   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV, yedekleme
 ├── services/
 │   ├── app_lock.dart              # Biyometrik / ekran kilidi doğrulaması
+│   ├── month_widget.dart          # Android ana ekran widget'ına veri gönderimi
 │   ├── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
+│   ├── receipts.dart              # Fiş fotoğraflarını saklama ve temizleme
 │   └── shortcuts.dart             # Uygulama simgesi kısayolları
 ├── widgets/
 │   ├── app_lock_gate.dart     # Kilit ekranı (açılış ve arka plandan dönüş)
@@ -135,6 +147,7 @@ expense_tracker/lib/
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
 │   ├── filter_sheet.dart      # Arama filtreleri paneli
 │   ├── quick_add_sheet.dart   # Uzun basınca açılan hızlı ekleme paneli
+│   ├── receipt_view.dart      # Fiş küçük resmi ve tam ekran görünüm
 │   └── custom_drawer.dart     # Yan menü
 └── utils/
     ├── backup.dart            # JSON yedek üretme ve okuma
@@ -157,7 +170,7 @@ flutter run          # bağlı cihazda veya emülatörde çalıştır
 flutter test         # testleri çalıştır
 ```
 
-Testler `test/` altında: `widget_test.dart` (model, yardımcılar, ekranlar), `data_layer_test.dart` (gerçek SQLite üzerinde veritabanı CRUD'u, v3 → v4 göçü, provider sorguları, bütçe uyarıları, hızlı ekleme), `app_lock_test.dart` (kilit ekranı davranışı). Veritabanı testleri `sqflite_common_ffi` ile geçici bir klasörde çalışır; cihaz gerekmez.
+Testler `test/` altında: `widget_test.dart` (model, yardımcılar, ekranlar), `data_layer_test.dart` (gerçek SQLite üzerinde veritabanı CRUD'u, v3 → v5 göçü, provider sorguları, bütçe uyarıları, hızlı ekleme), `app_lock_test.dart` (kilit ekranı davranışı), `currency_receipt_test.dart` (döviz, fiş, widget verisi). Veritabanı testleri `sqflite_common_ffi` ile geçici bir klasörde çalışır; cihaz gerekmez.
 
 Android release APK almak için:
 

@@ -6,6 +6,7 @@ import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../screens/add_expense_page.dart';
 import '../utils/format.dart';
+import 'receipt_view.dart';
 
 class ExpenseItem extends StatelessWidget {
   final Expense expense;
@@ -112,16 +113,40 @@ class ExpenseItem extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 // Price
-                Text(
-                  expense.isIncome
-                      ? '+${formatMoney(expense.amount)}'
-                      : formatMoney(expense.amount),
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: expense.isIncome ? incomeColor(context) : textColor,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      expense.isIncome
+                          ? '+${formatMoney(expense.amount)}'
+                          : formatMoney(expense.amount),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: expense.isIncome
+                            ? incomeColor(context)
+                            : textColor,
+                      ),
+                    ),
+                    if (expense.isForeign)
+                      Text(
+                        formatCurrency(
+                          expense.originalAmount!,
+                          expense.currency,
+                        ),
+                        style: TextStyle(
+                          color: isDarkMode
+                              ? Colors.grey[400]
+                              : Colors.grey[600],
+                          fontSize: 12,
+                        ),
+                      ),
+                  ],
                 ),
+                if (expense.receipt case final receipt?) ...[
+                  const SizedBox(width: 12),
+                  ReceiptThumbnail(name: receipt, size: 40),
+                ],
               ],
             ),
           ),

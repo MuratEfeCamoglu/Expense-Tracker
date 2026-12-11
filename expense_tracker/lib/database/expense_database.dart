@@ -23,7 +23,7 @@ class ExpenseDatabase {
     // Increment version to force upgrade/recreate
     return await openDatabase(
       path,
-      version: 4,
+      version: 5,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -44,7 +44,10 @@ CREATE TABLE expenses (
   color $intType,
   month $intType,
   year $intType,
-  is_income INTEGER NOT NULL DEFAULT 0
+  is_income INTEGER NOT NULL DEFAULT 0,
+  currency TEXT NOT NULL DEFAULT 'TRY',
+  original_amount REAL,
+  receipt TEXT
   )
 ''');
   }
@@ -67,6 +70,13 @@ CREATE TABLE expenses (
       await db.execute(
         'ALTER TABLE expenses ADD COLUMN is_income INTEGER NOT NULL DEFAULT 0',
       );
+    }
+    if (oldVersion < 5) {
+      await db.execute(
+        "ALTER TABLE expenses ADD COLUMN currency TEXT NOT NULL DEFAULT 'TRY'",
+      );
+      await db.execute('ALTER TABLE expenses ADD COLUMN original_amount REAL');
+      await db.execute('ALTER TABLE expenses ADD COLUMN receipt TEXT');
     }
   }
 

@@ -6,7 +6,7 @@ import '../models/expense.dart';
 String expensesToCsv(List<Expense> expenses) {
   final date = DateFormat('yyyy-MM-dd');
   final rows = [
-    ['Tarih', 'Tür', 'Kategori', 'Tutar', 'Renk'],
+    ['Tarih', 'Tür', 'Kategori', 'Tutar', 'Renk', 'Döviz tutarı', 'Döviz'],
     for (final e in [...expenses]..sort((a, b) => a.date.compareTo(b.date)))
       [
         date.format(e.date),
@@ -14,6 +14,13 @@ String expensesToCsv(List<Expense> expenses) {
         e.category,
         e.amount.toStringAsFixed(2).replaceAll('.', ','),
         '#${(e.color & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+        if (e.isForeign) ...[
+          e.originalAmount!.toStringAsFixed(2).replaceAll('.', ','),
+          e.currency,
+        ] else ...[
+          '',
+          '',
+        ],
       ],
   ];
   return '﻿${rows.map((r) => r.map(_field).join(';')).join('\r\n')}\r\n';

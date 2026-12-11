@@ -37,6 +37,9 @@ String backupToJson(Backup backup, {DateTime? createdAt}) =>
             'date': e.date.toIso8601String(),
             'color': e.color,
             'isIncome': e.isIncome,
+            if (e.isForeign) 'currency': e.currency,
+            if (e.isForeign) 'originalAmount': e.originalAmount,
+            // Receipt photos stay on the device and are not backed up.
           },
       ],
     });
@@ -63,6 +66,8 @@ Backup parseBackup(String text) {
             date: DateTime.parse(e['date'] as String),
             color: e['color'] as int,
             isIncome: e['isIncome'] as bool? ?? false,
+            currency: e['currency'] as String? ?? 'TRY',
+            originalAmount: (e['originalAmount'] as num?)?.toDouble(),
           ),
       ],
     );

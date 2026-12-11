@@ -4,6 +4,10 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Fiş fotoğrafı çekmek için</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Galeriden fiş fotoğrafı seçmek için</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Uygulama kilidini Face ID ile açmak için</string>
 	<key>CFBundleDisplayName</key>

@@ -52,7 +52,8 @@ dependencies:
   file_picker: ^13.6.1
   local_auth: ^3.0.3
   quick_actions: ^1.1.1
-
+  image_picker: ^1.2.4
+  path_provider: ^2.1.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

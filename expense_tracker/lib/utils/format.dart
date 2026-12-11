@@ -11,3 +11,12 @@ double? parseAmount(String text) {
   if (t.contains(',')) t = t.replaceAll('.', '').replaceAll(',', '.');
   return double.tryParse(t);
 }
+
+/// Currencies an entry can be paid in; amounts are converted to ₺.
+const currencySymbols = {'TRY': '₺', 'USD': '\$', 'EUR': '€'};
+
+/// \$20,00 / €15,50 / ₺42,00
+String formatCurrency(double amount, String currency) => NumberFormat.currency(
+  locale: 'tr_TR',
+  symbol: currencySymbols[currency] ?? currency,
+).format(amount);

@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../services/receipts.dart';
 import '../utils/format.dart';
+import '../widgets/receipt_view.dart';
 
 class AddExpensePage extends StatefulWidget {
   final Expense? expenseToEdit;
@@ -27,8 +30,24 @@ class _AddExpensePageState extends State<AddExpensePage> {
   final _categoryController = TextEditingController();
   late DateTime _selectedDate; // Late initialization
   Color _selectedColor = Colors.blue;
+  final _rateController = TextEditingController();
   bool _isIncome = false;
   bool _repeat = false;
+  String _currency = 'TRY';
+
+  /// Stored receipt of the edited entry, kept unless removed or replaced.
+  String? _receipt;
+
+  /// Newly picked photo, copied into the receipts folder on save.
+  String? _pickedReceipt;
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _categoryController.dispose();
+    _rateController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -45,6 +64,59 @@ class _AddExpensePageState extends State<AddExpensePage> {
       _selectedDate = widget.expenseToEdit!.date;
       _selectedColor = Color(widget.expenseToEdit!.color);
       _isIncome = widget.expenseToEdit!.isIncome;
+      _receipt = widget.expenseToEdit!.receipt;
+      final edited = widget.expenseToEdit!;
+      if (edited.isForeign) {
+        _currency = edited.currency;
+        _amountController.text = _decimal(edited.originalAmount!);
+        _rateController.text = _decimal(
+          edited.amount / edited.originalAmount!,
+          digits: 4,
+        );
+      }
+    }
+  }
+
+  static String _decimal(double v, {int digits = 2}) {
+    var text = v.toStringAsFixed(digits);
+    if (digits > 2) text = text.replaceFirst(RegExp(r'0{1,2}$'), '');
+    return text.replaceAll('.', ',');
+  }
+
+  void _setCurrency(String currency) {
+    setState(() {
+      _currency = currency;
+      if (currency != 'TRY' && _rateController.text.isEmpty) {
+        final rate = context.read<ExpenseProvider>().rateFor(currency);
+        if (rate != null) _rateController.text = _decimal(rate, digits: 4);
+      }
+    });
+  }
+
+  /// The entered amount in ₺, or null while amount or rate is missing.
+  double? get _amountInTry {
+    final amount = parseAmount(_amountController.text);
+    if (amount == null) return null;
+    if (_currency == 'TRY') return amount;
+    final rate = parseAmount(_rateController.text);
+    return rate == null ? null : amount * rate;
+  }
+
+  Future<void> _pickReceipt(ImageSource source) async {
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 80,
+      );
+      if (photo != null) setState(() => _pickedReceipt = photo.path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Fotoğraf alınamadı: $e')));
+      }
     }
   }
 
@@ -59,8 +131,8 @@ class _AddExpensePageState extends State<AddExpensePage> {
       return;
     }
 
-    final amount = parseAmount(amountText);
-    if (amount == null || amount <= 0) {
+    final original = parseAmount(amountText);
+    if (original == null || original <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Lütfen geçerli, sıfırdan büyük bir tutar girin'),
@@ -68,9 +140,27 @@ class _AddExpensePageState extends State<AddExpensePage> {
       );
       return;
     }
+    final foreign = _currency != 'TRY';
+    final rate = foreign ? parseAmount(_rateController.text) : 1.0;
+    if (rate == null || rate <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Lütfen 1 ${currencySymbols[_currency]} için ₺ kuru girin',
+          ),
+        ),
+      );
+      return;
+    }
+    // Rounded to kuruş so totals match what the list shows.
+    final amount = (original * rate * 100).roundToDouble() / 100;
 
     try {
       final provider = Provider.of<ExpenseProvider>(context, listen: false);
+      if (foreign) await provider.setRate(_currency, rate);
+      final receipt = _pickedReceipt != null
+          ? await Receipts.save(_pickedReceipt!)
+          : _receipt;
 
       if (widget.expenseToEdit != null) {
         final updatedExpense = Expense(
@@ -80,6 +170,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
           date: _selectedDate,
           color: _selectedColor.toARGB32(),
           isIncome: _isIncome,
+          currency: _currency,
+          originalAmount: foreign ? original : null,
+          receipt: receipt,
         );
         await provider.updateExpense(updatedExpense);
       } else {
@@ -89,6 +182,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
           date: _selectedDate,
           color: _selectedColor.toARGB32(),
           isIncome: _isIncome,
+          currency: _currency,
+          originalAmount: foreign ? original : null,
+          receipt: receipt,
         );
         if (_repeat) {
           await provider.addRecurring(newExpense);
@@ -194,19 +290,39 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     decimal: true,
                   ),
                   autofocus: widget.expenseToEdit == null,
+                  onChanged: (_) => setState(() {}),
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w600,
                   ),
                   decoration: InputDecoration(
                     hintText: '0,00',
-                    prefixIcon: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        '₺',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
+                    prefixIcon: PopupMenuButton<String>(
+                      tooltip: 'Para birimi',
+                      initialValue: _currency,
+                      onSelected: _setCurrency,
+                      itemBuilder: (_) => [
+                        for (final MapEntry(key: code, value: symbol)
+                            in currencySymbols.entries)
+                          PopupMenuItem(
+                            value: code,
+                            child: Text('$symbol  $code'),
+                          ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 16, right: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              currencySymbols[_currency]!,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const Icon(Icons.arrow_drop_down, size: 20),
+                          ],
                         ),
                       ),
                     ),
@@ -219,6 +335,30 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     fillColor: Theme.of(context).cardColor,
                   ),
                 ),
+                if (_currency != 'TRY') ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _rateController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: '1 ${currencySymbols[_currency]} = ? ₺',
+                      prefixIcon: const Icon(Icons.currency_exchange),
+                      helperText: switch (_amountInTry) {
+                        final v? => 'Kaydedilecek: ${formatMoney(v)}',
+                        null => 'Toplamlar ₺ üzerinden tutulur',
+                      },
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      filled: true,
+                      fillColor: Theme.of(context).cardColor,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
 
                 // Custom Category Name
@@ -294,6 +434,16 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 20),
+                _ReceiptField(
+                  stored: _receipt,
+                  picked: _pickedReceipt,
+                  onPick: _pickReceipt,
+                  onRemove: () => setState(() {
+                    _receipt = null;
+                    _pickedReceipt = null;
+                  }),
+                ),
                 if (widget.expenseToEdit == null) ...[
                   const SizedBox(height: 12),
                   SwitchListTile(
@@ -328,6 +478,62 @@ class _AddExpensePageState extends State<AddExpensePage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Attach, view or remove a receipt photo.
+class _ReceiptField extends StatelessWidget {
+  final String? stored;
+  final String? picked;
+  final void Function(ImageSource) onPick;
+  final VoidCallback onRemove;
+
+  const _ReceiptField({
+    required this.stored,
+    required this.picked,
+    required this.onPick,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasPhoto = stored != null || picked != null;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          if (hasPhoto)
+            ReceiptThumbnail(name: stored, path: picked, size: 56)
+          else
+            const Padding(
+              padding: EdgeInsets.all(4),
+              child: Icon(Icons.receipt_long),
+            ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(hasPhoto ? 'Fiş eklendi' : 'Fiş fotoğrafı')),
+          IconButton(
+            tooltip: 'Fotoğraf çek',
+            icon: const Icon(Icons.photo_camera_outlined),
+            onPressed: () => onPick(ImageSource.camera),
+          ),
+          IconButton(
+            tooltip: 'Galeriden seç',
+            icon: const Icon(Icons.photo_library_outlined),
+            onPressed: () => onPick(ImageSource.gallery),
+          ),
+          if (hasPhoto)
+            IconButton(
+              tooltip: 'Fişi kaldır',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: onRemove,
+            ),
+        ],
       ),
     );
   }

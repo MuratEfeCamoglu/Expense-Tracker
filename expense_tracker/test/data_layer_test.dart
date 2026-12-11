@@ -9,7 +9,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
+import 'package:expense_tracker/services/month_widget.dart';
 import 'package:expense_tracker/services/notification_service.dart';
+import 'package:expense_tracker/services/receipts.dart';
 import 'package:expense_tracker/widgets/quick_add_sheet.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -60,7 +62,7 @@ void main() {
 
   group('ExpenseDatabase', () {
     // Runs first: it needs the singleton not to have opened the file yet.
-    test('upgrades a version 3 database and keeps its rows', () async {
+    test('upgrades a version 3 database to 5 and keeps its rows', () async {
       final path = p.join(await getDatabasesPath(), 'expenses_v4.db');
       final old = await databaseFactory.openDatabase(
         path,
@@ -91,7 +93,11 @@ CREATE TABLE expenses (
       final columns = await (await db.database).rawQuery(
         'PRAGMA table_info(expenses)',
       );
-      expect(columns.map((c) => c['name']), contains('is_income'));
+      expect(
+        columns.map((c) => c['name']),
+        containsAll(['is_income', 'currency', 'original_amount', 'receipt']),
+      );
+      expect(rows.single.currency, 'TRY');
       // The new column is writable after the upgrade.
       await db.create(_e('Maaş', 1, DateTime(2024, 6), income: true));
       expect((await db.readAllExpenses()).first.isIncome, isTrue);
@@ -132,6 +138,23 @@ CREATE TABLE expenses (
       expect(await db.delete(b.id!), 1);
       expect(() => db.readExpense(b.id!), throwsException);
       expect((await db.readAllExpenses()).length, 1);
+    });
+
+    test('currency and receipt columns are stored', () async {
+      final saved = await db.create(
+        Expense(
+          category: 'Otel',
+          amount: 3400,
+          date: DateTime(2026, 7),
+          currency: 'USD',
+          originalAmount: 100,
+          receipt: 'receipt_1.jpg',
+        ),
+      );
+      final read = await db.readExpense(saved.id!);
+      expect(read.currency, 'USD');
+      expect(read.originalAmount, 100);
+      expect(read.receipt, 'receipt_1.jpg');
     });
 
     test('replaceAll swaps every row', () async {
@@ -261,6 +284,41 @@ CREATE TABLE expenses (
       await provider.addExpense(_e('Market', 500, DateTime(2020)));
       await provider.addExpense(_e('Maaş', 500, now, income: true));
       expect(notifier.shown.length, 3);
+    });
+
+    test('month widget reports a budget overrun', () async {
+      await initializeDateFormatting('tr_TR');
+      SharedPreferences.setMockInitialValues({'monthlyBudget': 1000.0});
+      final now = DateTime.now();
+      final provider = await seeded([
+        _e('Kira', 1200, now),
+        _e('Maaş', 5000, now, income: true),
+      ]);
+      await pumpEventQueue();
+      final data = monthWidgetData(provider, now);
+      expect(data.spent, '₺1.200,00');
+      expect(data.budget, '₺200,00 aşıldı / ₺1.000,00');
+      expect(data.over, isTrue);
+    });
+
+    test('start removes receipt photos no entry uses', () async {
+      final temp = Directory.systemTemp.createTempSync('receipts_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      Receipts.baseDirectory = () async => temp;
+      final dir = await Receipts.directory();
+      File('${dir.path}/used.jpg').writeAsStringSync('x');
+      File('${dir.path}/orphan.jpg').writeAsStringSync('x');
+      await db.replaceAll([
+        Expense(
+          category: 'Market',
+          amount: 1,
+          date: DateTime(2026),
+          receipt: 'used.jpg',
+        ),
+      ]);
+
+      await ExpenseProvider().start(pruneReceipts: true);
+      expect(dir.listSync().map((f) => f.uri.pathSegments.last), ['used.jpg']);
     });
 
     test('app lock preference persists', () async {
