@@ -174,6 +174,18 @@ void main() {
     await _capture(tester, 'search');
   });
 
+  testWidgets('search filters', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip, 'Market'));
+    await tester.enterText(find.widgetWithText(TextField, 'En az'), '100');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _capture(tester, 'search_filters');
+  });
+
   testWidgets('drawer', (tester) async {
     await _pumpApp(tester, dark: true);
     await tester.tap(find.byIcon(Icons.menu));

@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
+import '../utils/filter.dart';
 import '../utils/format.dart';
+import '../widgets/filter_sheet.dart';
 import '../widgets/expense_item.dart';
 
 class ExpenseSearchDelegate extends SearchDelegate<void> {
+  /// SearchDelegate has no setState; results listen to this instead.
+  final _filter = ValueNotifier(const ExpenseFilter());
+
   ExpenseSearchDelegate()
     : super(
         searchFieldLabel: 'Kategori veya tutar ara',
@@ -32,7 +37,35 @@ class ExpenseSearchDelegate extends SearchDelegate<void> {
         tooltip: 'Temizle',
         onPressed: () => query = '',
       ),
+    ValueListenableBuilder(
+      valueListenable: _filter,
+      builder: (context, filter, _) => IconButton(
+        tooltip: 'Filtrele',
+        icon: Badge(
+          isLabelVisible: !filter.isEmpty,
+          label: Text('${filter.activeCount}'),
+          child: const Icon(Icons.tune),
+        ),
+        onPressed: () => _openFilters(context),
+      ),
+    ),
   ];
+
+  Future<void> _openFilters(BuildContext context) async {
+    final provider = context.read<ExpenseProvider>();
+    final categories = {
+      ...provider.knownCategories().keys,
+      ...provider.knownCategories(income: true).keys,
+    }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final result = await showModalBottomSheet<ExpenseFilter>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) =>
+          FilterSheet(initial: _filter.value, categories: categories),
+    );
+    if (result != null) _filter.value = result;
+  }
 
   @override
   Widget buildLeading(BuildContext context) => const BackButton();
@@ -44,25 +77,40 @@ class ExpenseSearchDelegate extends SearchDelegate<void> {
   @override
   Widget buildSuggestions(BuildContext context) => _results(context);
 
-  Widget _results(BuildContext context) {
+  Widget _results(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _filter,
+    builder: (context, filter, _) => _list(context, filter),
+  );
+
+  Widget _list(BuildContext context, ExpenseFilter filter) {
     final expenses = context.watch<ExpenseProvider>().expenses;
     final hint = Theme.of(context).disabledColor;
+    final hasQuery = query.trim().isNotEmpty;
 
-    if (query.trim().isEmpty) {
+    if (!hasQuery && filter.isEmpty) {
       return Center(
-        child: Text(
-          'Tüm aylarda kategori adına veya tutara göre arayın',
-          style: TextStyle(color: hint),
-          textAlign: TextAlign.center,
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'Tüm aylarda kategori adına veya tutara göre arayın '
+            'ya da filtre seçin',
+            style: TextStyle(color: hint),
+            textAlign: TextAlign.center,
+          ),
         ),
       );
     }
 
-    final results = searchExpenses(expenses, query);
+    final results = filterExpenses(
+      hasQuery ? searchExpenses(expenses, query) : expenses,
+      filter,
+    );
     if (results.isEmpty) {
       return Center(
         child: Text(
-          '"${query.trim()}" için sonuç yok',
+          hasQuery
+              ? '"${query.trim()}" için sonuç yok'
+              : 'Filtreye uyan kayıt yok',
           style: TextStyle(color: hint),
         ),
       );

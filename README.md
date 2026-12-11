@@ -40,6 +40,11 @@ Bildirim izni ilgili ayar ilk açıldığında istenir.
 ### 🔍 Arama
 Ana ekrandaki 🔍 düğmesi tüm aylarda kategori adına veya tutara göre arar; sonuçlar yazdıkça güncellenir, eşleşen kayıt sayısı ve toplamı (gelir ve gider karışıksa net tutar) gösterilir. Büyük/küçük harf ve `İ/I/ı/i` farkı gözetilmez. Sonuçlar da kaydırılarak düzenlenebilir veya silinebilir.
 
+Arama çubuğundaki **Filtrele** düğmesi tarih aralığı, kategori (birden çok seçilebilir) ve en az / en çok tutar filtrelerini açar. Filtreler aramayla birlikte ya da tek başına kullanılabilir; düğmedeki rozet kaç filtre grubunun açık olduğunu gösterir.
+
+### 🔁 Tekrarlayan kayıtlar
+Kira, abonelik, maaş gibi her ay aynı olan kayıtlar için kayıt eklerken **Her ay tekrarla** açılır. Kayıt her ayın aynı günü otomatik eklenir; ay o günden kısaysa (ör. 31 → Şubat) ayın son gününe düşer. Uygulama birkaç ay açılmazsa kaçırılan aylar ilk açılışta eklenir. Ayarlar → **Tekrarlayan kayıtlar** listesinden tekrar durdurulabilir; önceden eklenen kayıtlar silinmez. Tekrar ayarları yedek dosyasına da dahildir.
+
 ### 📤 CSV dışa aktarma
 Ayarlar → **Dışa aktar (CSV)** tüm kayıtları `harcamalar_YYYY-AA-GG.csv` dosyası olarak paylaşım menüsüne gönderir (Dosyalar, Drive, e-posta…). Her satırda `Gelir`/`Gider` türü yer alır. Dosya `;` ayraçlı ve virgüllü ondalıklıdır; Türkçe Excel ve Google E-Tablolar'da doğrudan açılır.
 
@@ -59,6 +64,8 @@ Ayarlar sayfasından koyu tema açılıp kapatılabilir; seçim uygulama yeniden
   <img src="docs/screenshots/add_expense.png" alt="Harcama ekleme ekranı" width="240" />
   &nbsp;
   <img src="docs/screenshots/search.png" alt="Arama" width="240" />
+  &nbsp;
+  <img src="docs/screenshots/search_filters.png" alt="Arama filtreleri" width="240" />
   &nbsp;
   <img src="docs/screenshots/drawer.png" alt="Yan menü" width="240" />
 </p>
@@ -87,7 +94,8 @@ expense_tracker/lib/
 ├── database/
 │   └── expense_database.dart  # SQLite tablo yapısı ve CRUD işlemleri
 ├── models/
-│   └── expense.dart           # Gelir/gider kayıt modeli
+│   ├── expense.dart           # Gelir/gider kayıt modeli
+│   └── recurring.dart         # Aylık tekrarlayan kayıt kuralı
 ├── providers/
 │   └── expense_provider.dart  # Durum yönetimi, aylık toplamlar, grafik verisi
 ├── screens/
@@ -96,6 +104,7 @@ expense_tracker/lib/
 │   ├── add_expense_page.dart      # Harcama ekleme / düzenleme
 │   ├── expense_search.dart        # Tüm kayıtlarda arama
 │   ├── category_budgets_page.dart # Kategori başına bütçe
+│   ├── recurring_page.dart        # Tekrarlayan kayıtlar listesi
 │   └── settings_page.dart         # Tema, bütçe, bildirimler, CSV, yedekleme
 ├── services/
 │   └── notification_service.dart  # Bütçe uyarısı ve günlük hatırlatma bildirimleri
@@ -104,22 +113,24 @@ expense_tracker/lib/
 │   ├── change_text.dart       # Geçen aya göre değişim etiketi
 │   ├── expense_chart.dart     # Yığılmış aylık bar grafik
 │   ├── expense_item.dart      # Kaydırılabilir harcama kartı
+│   ├── filter_sheet.dart      # Arama filtreleri paneli
 │   └── custom_drawer.dart     # Yan menü
 └── utils/
     ├── backup.dart            # JSON yedek üretme ve okuma
     ├── budget_alert.dart      # %80 / %100 eşik kontrolü
     ├── comparison.dart        # Aylar arası değişim hesabı
     ├── csv.dart               # CSV üretimi
+    ├── filter.dart            # Tarih / kategori / tutar filtresi
     └── format.dart            # ₺ biçimleme ve tutar ayrıştırma
 ```
 
 ## 🚀 Kurulum ve Çalıştırma
 
-Flutter 3.50 veya üstü ve Java 17 gerekir (Android: Gradle 9.5, AGP 9.3.1, Kotlin 2.4.20). Tüm komutlar `expense_tracker/` klasöründe çalıştırılır.
+Flutter 3.50 veya üstü ve Java 17 gerekir (Android: Gradle 9.5, AGP 9.3.1, Kotlin 2.4.20). Tüm komutlar `expense_tracker/` klasöründe çalıştırılır. Paket sürümleri `pubspec.lock` ile sabitlenmiştir; CI `flutter pub get --enforce-lockfile` ile bu dosyadan sapmayı reddeder. Paket güncellemek için `flutter pub upgrade` çalıştırıp değişen `pubspec.lock` dosyasını commit edin.
 
 ```bash
 cd expense_tracker
-flutter pub get      # bağımlılıkları yükle
+flutter pub get      # bağımlılıkları pubspec.lock'taki sürümlerle yükle
 flutter run          # bağlı cihazda veya emülatörde çalıştır
 flutter test         # testleri çalıştır
 ```

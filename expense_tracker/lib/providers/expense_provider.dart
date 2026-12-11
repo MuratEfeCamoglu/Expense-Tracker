@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
+import '../models/recurring.dart';
 import '../services/notification_service.dart';
 import '../utils/backup.dart';
 import '../utils/budget_alert.dart';
@@ -22,6 +23,7 @@ class ExpenseProvider with ChangeNotifier {
   Map<String, double> _categoryBudgets = {};
   bool _budgetAlertsEnabled = true;
   TimeOfDay? _reminderTime;
+  List<RecurringRule> _recurring = [];
 
   /// All entries, income included.
   List<Expense> get expenses => _expenses;
@@ -39,6 +41,9 @@ class ExpenseProvider with ChangeNotifier {
 
   /// Daily reminder time; null when the reminder is off.
   TimeOfDay? get reminderTime => _reminderTime;
+
+  /// Monthly repeating entries, ordered by next date.
+  List<RecurringRule> get recurringRules => List.unmodifiable(_recurring);
 
   ExpenseProvider({this.notifier}) {
     _loadPrefs();
@@ -62,6 +67,61 @@ class ExpenseProvider with ChangeNotifier {
     if (minutes != null) {
       _reminderTime = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
     }
+    _recurring = _readRecurring(prefs);
+    notifyListeners();
+  }
+
+  static List<RecurringRule> _readRecurring(SharedPreferences prefs) {
+    final json = prefs.getString('recurring');
+    if (json == null) return [];
+    return [
+      for (final r in jsonDecode(json) as List)
+        RecurringRule.fromJson(r as Map<String, dynamic>),
+    ];
+  }
+
+  Future<void> _saveRecurring(List<RecurringRule> rules) async {
+    _recurring = [...rules]..sort((a, b) => a.next.compareTo(b.next));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'recurring',
+      jsonEncode([for (final r in _recurring) r.toJson()]),
+    );
+  }
+
+  /// Adds the entries of every recurring rule that fell due up to [now],
+  /// then loads all entries. Call at startup.
+  Future<void> start({DateTime? now}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final rules = <RecurringRule>[];
+      final due = <Expense>[];
+      for (final rule in _readRecurring(prefs)) {
+        final (entries, moved) = dueEntries(rule, now ?? DateTime.now());
+        due.addAll(entries);
+        rules.add(moved);
+      }
+      for (final e in due) {
+        await ExpenseDatabase.instance.create(e);
+      }
+      await _saveRecurring(rules);
+    } catch (e) {
+      debugPrint('Error adding recurring entries: $e');
+    }
+    await loadExpenses();
+  }
+
+  /// Adds [expense] and repeats it on the same day of every following month.
+  Future<void> addRecurring(Expense expense) async {
+    await addExpense(expense);
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    await _saveRecurring([..._recurring, RecurringRule.from(expense, id: id)]);
+    await start();
+  }
+
+  /// Stops a recurring entry; entries already added stay.
+  Future<void> deleteRecurring(String id) async {
+    await _saveRecurring(_recurring.where((r) => r.id != id).toList());
     notifyListeners();
   }
 
@@ -229,6 +289,7 @@ class ExpenseProvider with ChangeNotifier {
     _categoryBudgets = {...backup.categoryBudgets};
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('categoryBudgets', jsonEncode(_categoryBudgets));
+    await _saveRecurring(backup.recurring);
     await setMonthlyBudget(backup.monthlyBudget);
     await loadExpenses();
   }
@@ -237,6 +298,7 @@ class ExpenseProvider with ChangeNotifier {
     expenses: _expenses,
     monthlyBudget: _monthlyBudget,
     categoryBudgets: _categoryBudgets,
+    recurring: _recurring,
   );
 
   /// Distinct category names mapped to their most recently used color,

@@ -22,6 +22,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
   late DateTime _selectedDate; // Late initialization
   Color _selectedColor = Colors.blue;
   bool _isIncome = false;
+  bool _repeat = false;
 
   @override
   void initState() {
@@ -82,7 +83,11 @@ class _AddExpensePageState extends State<AddExpensePage> {
           color: _selectedColor.toARGB32(),
           isIncome: _isIncome,
         );
-        await provider.addExpense(newExpense);
+        if (_repeat) {
+          await provider.addRecurring(newExpense);
+        } else {
+          await provider.addExpense(newExpense);
+        }
       }
 
       if (mounted) {
@@ -282,6 +287,19 @@ class _AddExpensePageState extends State<AddExpensePage> {
                     ),
                   ),
                 ),
+                if (widget.expenseToEdit == null) ...[
+                  const SizedBox(height: 12),
+                  SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    secondary: const Icon(Icons.repeat),
+                    title: const Text('Her ay tekrarla'),
+                    subtitle: Text(
+                      'Her ayın ${_selectedDate.day}. günü otomatik eklenir',
+                    ),
+                    value: _repeat,
+                    onChanged: (v) => setState(() => _repeat = v),
+                  ),
+                ],
                 const SizedBox(height: 40),
 
                 // Save Button

@@ -10,6 +10,7 @@ import '../utils/backup.dart';
 import '../utils/csv.dart';
 import '../utils/format.dart';
 import 'category_budgets_page.dart';
+import 'recurring_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -188,6 +189,20 @@ class SettingsPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const CategoryBudgetsPage()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.repeat),
+            title: const Text('Tekrarlayan kayıtlar'),
+            subtitle: Text(
+              provider.recurringRules.isEmpty
+                  ? 'Yok'
+                  : '${provider.recurringRules.length} kayıt',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RecurringPage()),
             ),
           ),
           SwitchListTile(

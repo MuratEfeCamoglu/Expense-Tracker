@@ -3,7 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:expense_tracker/database/expense_database.dart';
 import 'package:expense_tracker/models/expense.dart';
+import 'package:expense_tracker/models/recurring.dart';
+import 'package:expense_tracker/utils/filter.dart';
+import 'package:expense_tracker/widgets/filter_sheet.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:expense_tracker/screens/settings_page.dart';
 import 'package:expense_tracker/services/notification_service.dart';
@@ -377,6 +381,136 @@ void main() {
       expect(searchExpenses(all, '245,08').single.category, 'Yeme-İçme');
       expect(searchExpenses(all, '   '), isEmpty);
       expect(searchExpenses(all, 'kira'), isEmpty);
+    });
+  });
+
+  group('filter', () {
+    final all = [
+      Expense(category: 'Market', amount: 100, date: DateTime(2026, 3, 1, 9)),
+      Expense(category: 'Market', amount: 900, date: DateTime(2026, 3, 31, 23)),
+      Expense(category: 'Kira', amount: 15000, date: DateTime(2026, 4, 1)),
+    ];
+    List<double> amounts(ExpenseFilter f) =>
+        filterExpenses(all, f).map((e) => e.amount).toList();
+
+    test('empty filter keeps everything', () {
+      expect(const ExpenseFilter().isEmpty, isTrue);
+      expect(amounts(const ExpenseFilter()), [100, 900, 15000]);
+    });
+
+    test('date range is inclusive by day', () {
+      final march = ExpenseFilter(
+        from: DateTime(2026, 3, 1),
+        to: DateTime(2026, 3, 31),
+      );
+      expect(amounts(march), [100, 900]);
+      expect(amounts(ExpenseFilter(from: DateTime(2026, 4))), [15000]);
+    });
+
+    test('category and amount range combine', () {
+      expect(amounts(const ExpenseFilter(categories: {'Kira'})), [15000]);
+      expect(amounts(const ExpenseFilter(minAmount: 100, maxAmount: 900)), [
+        100,
+        900,
+      ]);
+      const both = ExpenseFilter(categories: {'Market'}, minAmount: 500);
+      expect(amounts(both), [900]);
+      expect(both.activeCount, 2);
+    });
+  });
+
+  testWidgets('filter sheet returns chosen category and amounts', (
+    tester,
+  ) async {
+    await initializeDateFormatting('tr_TR');
+    ExpenseFilter? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => const FilterSheet(
+                initial: ExpenseFilter(),
+                categories: ['Kira', 'Market'],
+              ),
+            ),
+            child: const Text('aç'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('aç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Market'));
+    await tester.enterText(find.widgetWithText(TextField, 'En az'), '50');
+    await tester.enterText(find.widgetWithText(TextField, 'En çok'), '10');
+    await tester.tap(find.text('Uygula'));
+    await tester.pumpAndSettle();
+    expect(result, isNull, reason: 'min > max is rejected');
+    expect(find.text('En az tutar en çoktan büyük olamaz'), findsOneWidget);
+
+    await tester.enterText(find.widgetWithText(TextField, 'En çok'), '1500,5');
+    await tester.tap(find.text('Uygula'));
+    await tester.pumpAndSettle();
+    expect(result!.categories, {'Market'});
+    expect(result!.minAmount, 50);
+    expect(result!.maxAmount, 1500.5);
+  });
+
+  group('recurring', () {
+    final rule = RecurringRule.from(
+      Expense(category: 'Kira', amount: 15000, date: DateTime(2026, 1, 31)),
+      id: '1',
+    );
+
+    test('next date clamps to short months', () {
+      expect(rule.next, DateTime(2026, 2, 28));
+      expect(monthlyDate(2026, 13, 15), DateTime(2027, 1, 15));
+    });
+
+    test('adds every missed month and keeps the original day', () {
+      final (entries, moved) = dueEntries(rule, DateTime(2026, 4, 30, 12));
+      expect(entries.map((e) => e.date), [
+        DateTime(2026, 2, 28),
+        DateTime(2026, 3, 31),
+        DateTime(2026, 4, 30),
+      ]);
+      expect(entries.every((e) => e.amount == 15000), isTrue);
+      expect(moved.next, DateTime(2026, 5, 31));
+      expect(dueEntries(moved, DateTime(2026, 5, 30)).$1, isEmpty);
+    });
+
+    test('json round trip', () {
+      final back = RecurringRule.fromJson(rule.toJson());
+      expect(back.next, rule.next);
+      expect(back.day, 31);
+      expect(back.category, 'Kira');
+    });
+
+    test('provider adds due entries once and survives backup', () async {
+      SharedPreferences.setMockInitialValues({});
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      // The database singleton may already be open from an earlier test.
+      await ExpenseDatabase.instance.replaceAll([]);
+      final provider = ExpenseProvider();
+      final start = DateTime.now().subtract(const Duration(days: 70));
+      await provider.addRecurring(
+        Expense(category: 'Netflix', amount: 230, date: start),
+      );
+      final count = provider.expenses.length;
+      expect(count, greaterThanOrEqualTo(3));
+      expect(provider.recurringRules.single.next.isAfter(DateTime.now()), true);
+
+      await provider.start();
+      expect(provider.expenses.length, count);
+
+      final restored = parseBackup(backupToJson(provider.backup));
+      expect(restored.recurring.single.category, 'Netflix');
+      await provider.deleteRecurring(provider.recurringRules.single.id);
+      expect(provider.recurringRules, isEmpty);
     });
   });
 }

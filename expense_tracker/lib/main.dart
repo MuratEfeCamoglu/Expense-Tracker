@@ -81,7 +81,7 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => ExpenseProvider(notifier: notifier)..loadExpenses(),
+          create: (_) => ExpenseProvider(notifier: notifier)..start(),
         ),
       ],
       child: Consumer<ExpenseProvider>(
