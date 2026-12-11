@@ -50,6 +50,15 @@ Future<void> _seedDemoData() async {
   final now = DateTime.now();
   for (var month = 1; month <= now.month; month++) {
     final scale = 0.7 + random.nextDouble() * 0.5;
+    await ExpenseDatabase.instance.create(
+      Expense(
+        category: 'Maaş',
+        amount: 45000,
+        date: DateTime(now.year, month, 1),
+        color: 0xFF4CAF50,
+        isIncome: true,
+      ),
+    );
     for (final entry in _categories.entries) {
       final (color, low, high, perMonth) = entry.value;
       for (var i = 0; i < perMonth; i++) {
@@ -87,6 +96,7 @@ Future<void> _pumpApp(WidgetTester tester, {bool dark = false}) async {
   SharedPreferences.setMockInitialValues({
     'isDarkMode': dark,
     'monthlyBudget': 30000.0,
+    'categoryBudgets': '{"Market":3000,"Yeme-İçme":1500}',
   });
   tester.view.physicalSize = _physicalSize;
   tester.view.devicePixelRatio = _dpr;

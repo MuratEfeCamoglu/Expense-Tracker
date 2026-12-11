@@ -6,10 +6,11 @@ import '../models/expense.dart';
 String expensesToCsv(List<Expense> expenses) {
   final date = DateFormat('yyyy-MM-dd');
   final rows = [
-    ['Tarih', 'Kategori', 'Tutar', 'Renk'],
+    ['Tarih', 'Tür', 'Kategori', 'Tutar', 'Renk'],
     for (final e in [...expenses]..sort((a, b) => a.date.compareTo(b.date)))
       [
         date.format(e.date),
+        e.isIncome ? 'Gelir' : 'Gider',
         e.category,
         e.amount.toStringAsFixed(2).replaceAll('.', ','),
         '#${(e.color & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',

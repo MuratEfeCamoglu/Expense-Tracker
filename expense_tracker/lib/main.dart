@@ -6,12 +6,22 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'providers/expense_provider.dart';
 import 'screens/home_page.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   GoogleFonts.config.allowRuntimeFetching = false;
   Intl.defaultLocale = 'tr_TR';
   await initializeDateFormatting('tr_TR');
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  NotificationService? notifier = NotificationService();
+  try {
+    await notifier.init();
+  } catch (e) {
+    // e.g. desktop builds without a notification backend.
+    debugPrint('Notifications unavailable: $e');
+    notifier = null;
+  }
+  runApp(MyApp(notifier: notifier));
 }
 
 ThemeData buildTheme(Brightness brightness) {
@@ -62,14 +72,16 @@ ThemeData buildTheme(Brightness brightness) {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final AppNotifier? notifier;
+
+  const MyApp({super.key, this.notifier});
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => ExpenseProvider()..loadExpenses(),
+          create: (_) => ExpenseProvider(notifier: notifier)..loadExpenses(),
         ),
       ],
       child: Consumer<ExpenseProvider>(

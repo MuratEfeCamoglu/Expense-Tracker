@@ -23,7 +23,7 @@ class ExpenseDatabase {
     // Increment version to force upgrade/recreate
     return await openDatabase(
       path,
-      version: 3,
+      version: 4,
       onCreate: _createDB,
       onUpgrade: _onUpgrade,
     );
@@ -43,7 +43,8 @@ CREATE TABLE expenses (
   date $textType,
   color $intType,
   month $intType,
-  year $intType
+  year $intType,
+  is_income INTEGER NOT NULL DEFAULT 0
   )
 ''');
   }
@@ -62,30 +63,24 @@ CREATE TABLE expenses (
         'ALTER TABLE expenses ADD COLUMN year INTEGER DEFAULT 0',
       );
     }
+    if (oldVersion < 4) {
+      await db.execute(
+        'ALTER TABLE expenses ADD COLUMN is_income INTEGER NOT NULL DEFAULT 0',
+      );
+    }
   }
 
   Future<Expense> create(Expense expense) async {
     final db = await instance.database;
 
     final id = await db.insert('expenses', expense.toMap());
-    return Expense(
-      id: id,
-      category: expense.category,
-      amount: expense.amount,
-      date: expense.date,
-      color: expense.color,
-    );
+    return Expense.fromMap({...expense.toMap(), 'id': id});
   }
 
   Future<Expense> readExpense(int id) async {
     final db = await instance.database;
 
-    final maps = await db.query(
-      'expenses',
-      columns: ['id', 'category', 'amount', 'date', 'color', 'month', 'year'],
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    final maps = await db.query('expenses', where: 'id = ?', whereArgs: [id]);
 
     if (maps.isNotEmpty) {
       return Expense.fromMap(maps.first);

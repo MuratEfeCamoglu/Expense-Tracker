@@ -1,16 +1,28 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
+import '../services/notification_service.dart';
+import '../utils/budget_alert.dart';
 import '../utils/format.dart';
 
 class ExpenseProvider with ChangeNotifier {
+  /// Null in tests and on platforms without notification support.
+  final AppNotifier? notifier;
+
+  /// All entries, income included, newest first.
   List<Expense> _expenses = [];
   bool _isLoading = false;
   ThemeMode _themeMode = ThemeMode.system;
   DateTime _selectedDate = DateTime.now();
   double? _monthlyBudget;
+  Map<String, double> _categoryBudgets = {};
+  bool _budgetAlertsEnabled = true;
+  TimeOfDay? _reminderTime;
 
+  /// All entries, income included.
   List<Expense> get expenses => _expenses;
   bool get isLoading => _isLoading;
   ThemeMode get themeMode => _themeMode;
@@ -19,7 +31,15 @@ class ExpenseProvider with ChangeNotifier {
   /// Spending limit applied to every month; null when not set.
   double? get monthlyBudget => _monthlyBudget;
 
-  ExpenseProvider() {
+  /// Per-category spending limits, keyed by category name.
+  Map<String, double> get categoryBudgets => Map.unmodifiable(_categoryBudgets);
+
+  bool get budgetAlertsEnabled => _budgetAlertsEnabled;
+
+  /// Daily reminder time; null when the reminder is off.
+  TimeOfDay? get reminderTime => _reminderTime;
+
+  ExpenseProvider({this.notifier}) {
     _loadPrefs();
   }
 
@@ -30,6 +50,55 @@ class ExpenseProvider with ChangeNotifier {
       _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
     }
     _monthlyBudget = prefs.getDouble('monthlyBudget');
+    final categoryJson = prefs.getString('categoryBudgets');
+    if (categoryJson != null) {
+      _categoryBudgets = (jsonDecode(categoryJson) as Map<String, dynamic>).map(
+        (k, v) => MapEntry(k, (v as num).toDouble()),
+      );
+    }
+    _budgetAlertsEnabled = prefs.getBool('budgetAlerts') ?? true;
+    final minutes = prefs.getInt('reminderMinutes');
+    if (minutes != null) {
+      _reminderTime = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
+    }
+    notifyListeners();
+  }
+
+  /// Pass null to remove the category's budget.
+  Future<void> setCategoryBudget(String category, double? budget) async {
+    if (budget == null) {
+      _categoryBudgets.remove(category);
+    } else {
+      _categoryBudgets[category] = budget;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('categoryBudgets', jsonEncode(_categoryBudgets));
+    notifyListeners();
+  }
+
+  Future<void> setBudgetAlertsEnabled(bool enabled) async {
+    if (enabled) await notifier?.requestPermission();
+    _budgetAlertsEnabled = enabled;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('budgetAlerts', enabled);
+    notifyListeners();
+  }
+
+  /// Pass null to turn the reminder off.
+  Future<void> setReminderTime(TimeOfDay? time) async {
+    if (time == null) {
+      await notifier?.cancelDailyReminder();
+    } else {
+      await notifier?.requestPermission();
+      await notifier?.scheduleDailyReminder(time);
+    }
+    _reminderTime = time;
+    final prefs = await SharedPreferences.getInstance();
+    if (time == null) {
+      await prefs.remove('reminderMinutes');
+    } else {
+      await prefs.setInt('reminderMinutes', time.hour * 60 + time.minute);
+    }
     notifyListeners();
   }
 
@@ -74,8 +143,8 @@ class ExpenseProvider with ChangeNotifier {
     }
   }
 
-  // Get expenses for the selected month
-  List<Expense> get currentMonthExpenses {
+  /// Income and spending entries of the selected month.
+  List<Expense> get currentMonthEntries {
     return _expenses
         .where(
           (e) =>
@@ -85,9 +154,64 @@ class ExpenseProvider with ChangeNotifier {
         .toList();
   }
 
-  Future<void> addExpense(Expense expense) async {
-    await ExpenseDatabase.instance.create(expense);
+  /// Spending entries of the selected month.
+  List<Expense> get currentMonthExpenses =>
+      currentMonthEntries.where((e) => !e.isIncome).toList();
+
+  double getIncomeForMonth(int month, int year) => _expenses
+      .where((e) => e.isIncome && e.date.month == month && e.date.year == year)
+      .fold(0, (sum, e) => sum + e.amount);
+
+  double getCategoryTotalForMonth(String category, int month, int year) =>
+      getExpensesByMonth(month, year)
+          .where((e) => e.category == category)
+          .fold(0, (sum, e) => sum + e.amount);
+
+  Future<void> addExpense(Expense expense) =>
+      _writeAndAlert(expense, () => ExpenseDatabase.instance.create(expense));
+
+  /// Runs [write], reloads, then warns about any budget [expense] pushed past
+  /// 80% or 100%. Only the real current month triggers warnings.
+  Future<void> _writeAndAlert(
+    Expense expense,
+    Future<void> Function() write,
+  ) async {
+    final now = DateTime.now();
+    final watch =
+        !expense.isIncome &&
+        _budgetAlertsEnabled &&
+        notifier != null &&
+        expense.date.year == now.year &&
+        expense.date.month == now.month;
+    final budgets = {
+      if (_monthlyBudget != null) null: _monthlyBudget!,
+      if (_categoryBudgets[expense.category] case final b?) expense.category: b,
+    };
+    double spent(String? category) => category == null
+        ? getTotalForMonth(now.month, now.year)
+        : getCategoryTotalForMonth(category, now.month, now.year);
+    final before = {for (final c in budgets.keys) c: spent(c)};
+
+    await write();
     await loadExpenses();
+    if (!watch) return;
+
+    for (final MapEntry(key: category, value: budget) in budgets.entries) {
+      final message = budgetAlert(
+        label: category == null ? 'Aylık bütçe' : '$category bütçesi',
+        before: before[category]!,
+        after: spent(category),
+        budget: budget,
+      );
+      if (message != null) {
+        // One notification slot per budget, so a newer warning replaces it.
+        await notifier!.show(
+          1 + (category.hashCode & 0x7fffffff) % 100000,
+          'Bütçe uyarısı',
+          message,
+        );
+      }
+    }
   }
 
   Future<void> deleteExpense(int id) async {
@@ -95,25 +219,26 @@ class ExpenseProvider with ChangeNotifier {
     await loadExpenses();
   }
 
-  Future<void> updateExpense(Expense expense) async {
-    await ExpenseDatabase.instance.update(expense);
-    await loadExpenses();
-  }
+  Future<void> updateExpense(Expense expense) =>
+      _writeAndAlert(expense, () => ExpenseDatabase.instance.update(expense));
 
-  /// Distinct category names mapped to their most recently used color.
+  /// Distinct category names mapped to their most recently used color,
+  /// for spending or (with [income]) income entries.
   /// Relies on _expenses being ordered newest first (see readAllExpenses).
-  Map<String, int> get knownCategories {
+  Map<String, int> knownCategories({bool income = false}) {
     final categories = <String, int>{};
-    for (final e in _expenses) {
+    for (final e in _expenses.where((e) => e.isIncome == income)) {
       categories.putIfAbsent(e.category, () => e.color);
     }
     return categories;
   }
 
-  // Get expenses for a specific month (1-12 for Jan-Dec)
+  /// Spending entries of a month (1-12); income is left out.
   List<Expense> getExpensesByMonth(int month, int year) {
     return _expenses
-        .where((e) => e.date.month == month && e.date.year == year)
+        .where(
+          (e) => !e.isIncome && e.date.month == month && e.date.year == year,
+        )
         .toList();
   }
 

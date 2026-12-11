@@ -6,6 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
 import 'package:expense_tracker/screens/settings_page.dart';
+import 'package:expense_tracker/services/notification_service.dart';
+import 'package:expense_tracker/utils/budget_alert.dart';
+import 'package:expense_tracker/widgets/expense_item.dart';
 import 'package:expense_tracker/utils/csv.dart';
 import 'package:expense_tracker/utils/format.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -45,6 +48,18 @@ void main() {
       });
       expect(restored.amount, 500.0);
       expect(restored.color, 0xFF000000);
+      expect(restored.isIncome, isFalse);
+    });
+
+    test('isIncome survives the round trip', () {
+      final income = Expense(
+        category: 'Maaş',
+        amount: 40000,
+        date: DateTime(2026, 3, 1),
+        isIncome: true,
+      );
+      expect(income.toMap()['is_income'], 1);
+      expect(Expense.fromMap(income.toMap()).isIncome, isTrue);
     });
   });
 
@@ -79,6 +94,70 @@ void main() {
       await provider.setMonthlyBudget(null);
       expect(provider.monthlyBudget, isNull);
       expect(prefs.containsKey('monthlyBudget'), isFalse);
+    });
+
+    test('category budgets persist across instances', () async {
+      final provider = ExpenseProvider();
+      await pumpEventQueue();
+      await provider.setCategoryBudget('Market', 3000);
+      await provider.setCategoryBudget('Kira', 18000);
+      await provider.setCategoryBudget('Kira', null);
+
+      final reloaded = ExpenseProvider();
+      await pumpEventQueue();
+      expect(reloaded.categoryBudgets, {'Market': 3000.0});
+    });
+
+    test('reminder schedules, persists and cancels', () async {
+      final notifier = _FakeNotifier();
+      final provider = ExpenseProvider(notifier: notifier);
+      await pumpEventQueue();
+
+      await provider.setReminderTime(const TimeOfDay(hour: 21, minute: 30));
+      expect(notifier.scheduled, const TimeOfDay(hour: 21, minute: 30));
+      expect(notifier.permissionRequests, 1);
+      expect(
+        (await SharedPreferences.getInstance()).getInt('reminderMinutes'),
+        21 * 60 + 30,
+      );
+
+      await provider.setReminderTime(null);
+      expect(notifier.scheduled, isNull);
+      expect(provider.reminderTime, isNull);
+    });
+
+    test('budget alerts default on and can be turned off', () async {
+      final provider = ExpenseProvider();
+      await pumpEventQueue();
+      expect(provider.budgetAlertsEnabled, isTrue);
+      await provider.setBudgetAlertsEnabled(false);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('budgetAlerts'),
+        isFalse,
+      );
+    });
+  });
+
+  group('budgetAlert', () {
+    String? alert(double before, double after) => budgetAlert(
+      label: 'Aylık bütçe',
+      before: before,
+      after: after,
+      budget: 1000,
+    );
+
+    test('fires once when crossing 80% and 100%', () {
+      expect(alert(700, 850), contains('%80'));
+      expect(alert(850, 1000), contains('aşıldı'));
+      // Jumping straight past both reports the overrun only.
+      expect(alert(100, 1200), contains('aşıldı'));
+    });
+
+    test('stays quiet below, within, or above thresholds', () {
+      expect(alert(100, 700), isNull);
+      expect(alert(820, 900), isNull);
+      expect(alert(1100, 1300), isNull);
+      expect(alert(900, 700), isNull);
     });
   });
 
@@ -115,9 +194,9 @@ void main() {
       ]);
       expect(
         csv,
-        '\uFEFFTarih;Kategori;Tutar;Renk\r\n'
-        '2026-03-01;Kira;18000,00;#000000\r\n'
-        '2026-03-02;Market;1234,50;#4CAF50\r\n',
+        '\uFEFFTarih;Tür;Kategori;Tutar;Renk\r\n'
+        '2026-03-01;Gider;Kira;18000,00;#000000\r\n'
+        '2026-03-02;Gider;Market;1234,50;#4CAF50\r\n',
       );
     });
 
@@ -129,6 +208,45 @@ void main() {
       expect(csv, contains(';"Yeme; ""İçme""";'));
       expect(csv, contains(";'=HYPERLINK();"));
     });
+  });
+
+  test('csv marks income rows', () {
+    final csv = expensesToCsv([
+      Expense(
+        category: 'Maaş',
+        amount: 100,
+        date: DateTime(2026, 3, 1),
+        isIncome: true,
+      ),
+    ]);
+    expect(csv, contains('2026-03-01;Gelir;Maaş;100,00;'));
+  });
+
+  testWidgets('tapping an entry opens edit; income shows a plus', (
+    tester,
+  ) async {
+    await initializeDateFormatting('tr_TR');
+    var edits = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ExpenseItem(
+            expense: Expense(
+              id: 1,
+              category: 'Maaş',
+              amount: 100,
+              date: DateTime(2026, 3, 1),
+              isIncome: true,
+            ),
+            onDelete: (_) {},
+            onEdit: (_) => edits++,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Maaş'));
+    expect(edits, 1);
+    expect(find.textContaining('+'), findsOneWidget);
   });
 
   testWidgets('CSV export with no expenses shows a message', (tester) async {
@@ -167,4 +285,24 @@ void main() {
       expect(searchExpenses(all, 'kira'), isEmpty);
     });
   });
+}
+
+class _FakeNotifier implements AppNotifier {
+  TimeOfDay? scheduled;
+  int permissionRequests = 0;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return true;
+  }
+
+  @override
+  Future<void> show(int id, String title, String body) async {}
+
+  @override
+  Future<void> scheduleDailyReminder(TimeOfDay time) async => scheduled = time;
+
+  @override
+  Future<void> cancelDailyReminder() async => scheduled = null;
 }

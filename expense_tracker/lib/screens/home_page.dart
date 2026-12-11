@@ -27,12 +27,19 @@ class _HomePageState extends State<HomePage> {
       body: Consumer<ExpenseProvider>(
         builder: (context, provider, child) {
           final selectedDate = provider.selectedDate;
-          final expenses = provider.currentMonthExpenses;
+          final expenses = provider.currentMonthEntries;
 
           // Sort by date desc
           expenses.sort((a, b) => b.date.compareTo(a.date));
 
-          double total = expenses.fold(0, (sum, item) => sum + item.amount);
+          final total = provider.getTotalForMonth(
+            selectedDate.month,
+            selectedDate.year,
+          );
+          final income = provider.getIncomeForMonth(
+            selectedDate.month,
+            selectedDate.year,
+          );
 
           return CustomScrollView(
             slivers: [
@@ -133,6 +140,13 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
+              if (income > 0)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                    child: _IncomeSummary(income: income, spent: total),
+                  ),
+                ),
               if (provider.monthlyBudget != null)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -140,6 +154,22 @@ class _HomePageState extends State<HomePage> {
                     child: BudgetCard(
                       spent: total,
                       budget: provider.monthlyBudget!,
+                    ),
+                  ),
+                ),
+              for (final MapEntry(key: category, value: budget)
+                  in provider.categoryBudgets.entries)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
+                    child: BudgetCard(
+                      title: '$category bütçesi',
+                      spent: provider.getCategoryTotalForMonth(
+                        category,
+                        selectedDate.month,
+                        selectedDate.year,
+                      ),
+                      budget: budget,
                     ),
                   ),
                 ),
@@ -185,7 +215,7 @@ class _HomePageState extends State<HomePage> {
                           color: Theme.of(context).disabledColor,
                         ),
                         const SizedBox(height: 12),
-                        const Text('Bu ay henüz harcama yok'),
+                        const Text('Bu ay henüz kayıt yok'),
                         const SizedBox(height: 4),
                         Text(
                           'Eklemek için + düğmesine dokunun',
@@ -226,11 +256,64 @@ class _HomePageState extends State<HomePage> {
               ),
             );
           },
-          tooltip: 'Harcama ekle',
+          tooltip: 'Kayıt ekle',
           child: const Icon(Icons.add),
         ),
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+    );
+  }
+}
+
+/// Month's income, spending and what is left, shown once there is income.
+class _IncomeSummary extends StatelessWidget {
+  final double income;
+  final double spent;
+
+  const _IncomeSummary({required this.income, required this.spent});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final net = income - spent;
+    Widget cell(String label, String value, [Color? color]) => Expanded(
+      child: Column(
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            child: Text(
+              value,
+              style: TextStyle(fontWeight: FontWeight.bold, color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          cell('Gelir', '+${formatMoney(income)}', incomeColor(context)),
+          cell('Gider', formatMoney(spent)),
+          cell(
+            'Net',
+            formatMoney(net),
+            net < 0 ? Colors.red.shade400 : incomeColor(context),
+          ),
+        ],
+      ),
     );
   }
 }

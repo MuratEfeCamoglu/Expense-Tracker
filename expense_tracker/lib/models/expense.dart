@@ -4,6 +4,8 @@ class Expense {
   final double amount;
   final DateTime date;
   final int color; // Store color as ARGB integer
+  /// Income entries are kept out of spending totals, charts and budgets.
+  final bool isIncome;
 
   Expense({
     this.id,
@@ -11,6 +13,7 @@ class Expense {
     required this.amount,
     required this.date,
     this.color = 0xFF000000, // Default black
+    this.isIncome = false,
   });
 
   Map<String, dynamic> toMap() {
@@ -22,6 +25,7 @@ class Expense {
       'color': color,
       'month': date.month,
       'year': date.year,
+      'is_income': isIncome ? 1 : 0,
     };
   }
 
@@ -32,6 +36,7 @@ class Expense {
       amount: (map['amount'] as num).toDouble(),
       date: DateTime.parse(map['date']),
       color: map['color'] ?? 0xFF000000,
+      isIncome: map['is_income'] == 1,
     );
   }
 }

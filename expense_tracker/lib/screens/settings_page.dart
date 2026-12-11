@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../utils/csv.dart';
 import '../utils/format.dart';
+import 'category_budgets_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -16,9 +17,21 @@ class SettingsPage extends StatelessWidget {
     // null = cancelled; (value: null) = remove the budget.
     final result = await showDialog<({double? value})>(
       context: context,
-      builder: (_) => _BudgetDialog(initial: provider.monthlyBudget),
+      builder: (_) =>
+          BudgetDialog(title: 'Aylık bütçe', initial: provider.monthlyBudget),
     );
     if (result != null) await provider.setMonthlyBudget(result.value);
+  }
+
+  Future<void> _pickReminder(BuildContext context) async {
+    final provider = context.read<ExpenseProvider>();
+    final time = await showTimePicker(
+      context: context,
+      initialTime:
+          provider.reminderTime ?? const TimeOfDay(hour: 21, minute: 0),
+      helpText: 'Hatırlatma saati',
+    );
+    if (time != null) await provider.setReminderTime(time);
   }
 
   Future<void> _exportCsv(BuildContext context) async {
@@ -59,6 +72,7 @@ class SettingsPage extends StatelessWidget {
     final provider = Provider.of<ExpenseProvider>(context);
     final isDark = provider.themeMode == ThemeMode.dark;
     final budget = provider.monthlyBudget;
+    final reminder = provider.reminderTime;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ayarlar')),
@@ -82,11 +96,50 @@ class SettingsPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _editBudget(context),
           ),
+          ListTile(
+            leading: const Icon(Icons.pie_chart_outline),
+            title: const Text('Kategori bütçeleri'),
+            subtitle: Text(
+              provider.categoryBudgets.isEmpty
+                  ? 'Belirlenmedi'
+                  : '${provider.categoryBudgets.length} kategori',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const CategoryBudgetsPage()),
+            ),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.notifications_active_outlined),
+            title: const Text('Bütçe uyarıları'),
+            subtitle: const Text('Bütçenin %80\'i ve tamamı dolunca bildir'),
+            value: provider.budgetAlertsEnabled,
+            onChanged: provider.setBudgetAlertsEnabled,
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.alarm),
+            title: const Text('Günlük hatırlatma'),
+            subtitle: Text(
+              reminder == null
+                  ? 'Kapalı'
+                  : 'Her gün ${reminder.format(context)}',
+            ),
+            value: reminder != null,
+            onChanged: (on) =>
+                on ? _pickReminder(context) : provider.setReminderTime(null),
+          ),
+          if (reminder != null)
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 72, right: 16),
+              title: const Text('Saati değiştir'),
+              onTap: () => _pickReminder(context),
+            ),
           Builder(
             builder: (tileContext) => ListTile(
               leading: const Icon(Icons.file_download_outlined),
               title: const Text('Dışa aktar (CSV)'),
-              subtitle: Text('${provider.expenses.length} harcama'),
+              subtitle: Text('${provider.expenses.length} kayıt'),
               onTap: () => _exportCsv(tileContext),
             ),
           ),
@@ -96,16 +149,18 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class _BudgetDialog extends StatefulWidget {
+/// Pops null when cancelled, (value: null) to remove, (value: x) to save.
+class BudgetDialog extends StatefulWidget {
+  final String title;
   final double? initial;
 
-  const _BudgetDialog({this.initial});
+  const BudgetDialog({super.key, required this.title, this.initial});
 
   @override
-  State<_BudgetDialog> createState() => _BudgetDialogState();
+  State<BudgetDialog> createState() => _BudgetDialogState();
 }
 
-class _BudgetDialogState extends State<_BudgetDialog> {
+class _BudgetDialogState extends State<BudgetDialog> {
   late final _controller = TextEditingController(
     text: widget.initial?.toStringAsFixed(2).replaceAll('.', ','),
   );
@@ -129,7 +184,7 @@ class _BudgetDialogState extends State<_BudgetDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Aylık bütçe'),
+      title: Text(widget.title),
       content: TextField(
         controller: _controller,
         autofocus: true,

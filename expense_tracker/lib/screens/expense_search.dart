@@ -68,7 +68,13 @@ class ExpenseSearchDelegate extends SearchDelegate<void> {
       );
     }
 
-    final total = results.fold<double>(0, (sum, e) => sum + e.amount);
+    var spent = 0.0, income = 0.0;
+    for (final e in results) {
+      e.isIncome ? income += e.amount : spent += e.amount;
+    }
+    final summary = spent > 0 && income > 0
+        ? 'Net ${formatMoney(income - spent)}'
+        : 'Toplam ${formatMoney(spent + income)}';
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 24),
       itemCount: results.length + 1,
@@ -81,7 +87,7 @@ class ExpenseSearchDelegate extends SearchDelegate<void> {
                 Text('${results.length} sonuç'),
                 const Spacer(),
                 Text(
-                  'Toplam ${formatMoney(total)}',
+                  summary,
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],

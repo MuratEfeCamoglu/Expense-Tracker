@@ -21,6 +21,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
   final _categoryController = TextEditingController();
   late DateTime _selectedDate; // Late initialization
   Color _selectedColor = Colors.blue;
+  bool _isIncome = false;
 
   @override
   void initState() {
@@ -35,6 +36,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
       _categoryController.text = widget.expenseToEdit!.category;
       _selectedDate = widget.expenseToEdit!.date;
       _selectedColor = Color(widget.expenseToEdit!.color);
+      _isIncome = widget.expenseToEdit!.isIncome;
     }
   }
 
@@ -69,6 +71,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
           amount: amount,
           date: _selectedDate,
           color: _selectedColor.toARGB32(),
+          isIncome: _isIncome,
         );
         await provider.updateExpense(updatedExpense);
       } else {
@@ -77,6 +80,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
           amount: amount,
           date: _selectedDate,
           color: _selectedColor.toARGB32(),
+          isIncome: _isIncome,
         );
         await provider.addExpense(newExpense);
       }
@@ -84,15 +88,13 @@ class _AddExpensePageState extends State<AddExpensePage> {
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
         Navigator.pop(context);
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Harcama kaydedildi')),
-        );
+        messenger.showSnackBar(const SnackBar(content: Text('Kaydedildi')));
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Harcama kaydedilemedi: $e')));
+        ).showSnackBar(SnackBar(content: Text('Kaydedilemedi: $e')));
       }
     }
   }
@@ -136,7 +138,8 @@ class _AddExpensePageState extends State<AddExpensePage> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
-          widget.expenseToEdit != null ? 'Harcamayı Düzenle' : 'Harcama Ekle',
+          '${_isIncome ? 'Gelir' : 'Harcama'} '
+          '${widget.expenseToEdit != null ? 'Düzenle' : 'Ekle'}',
         ),
       ),
       body: SafeArea(
@@ -150,6 +153,28 @@ class _AddExpensePageState extends State<AddExpensePage> {
             ), // Extra bottom padding
             child: Column(
               children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: false,
+                        label: Text('Gider'),
+                        icon: Icon(Icons.arrow_upward),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text('Gelir'),
+                        icon: Icon(Icons.arrow_downward),
+                      ),
+                    ],
+                    selected: {_isIncome},
+                    onSelectionChanged: (v) =>
+                        setState(() => _isIncome = v.single),
+                  ),
+                ),
+                const SizedBox(height: 20),
+
                 // Amount
                 TextField(
                   controller: _amountController,
@@ -188,7 +213,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 TextField(
                   controller: _categoryController,
                   decoration: InputDecoration(
-                    hintText: 'Kategori (ör. Market)',
+                    hintText: _isIncome
+                        ? 'Kategori (ör. Maaş)'
+                        : 'Kategori (ör. Market)',
                     prefixIcon: const Icon(Icons.category),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -199,6 +226,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                   ),
                 ),
                 _CategorySuggestions(
+                  income: _isIncome,
                   onSelected: (name, color) => setState(() {
                     _categoryController.text = name;
                     _selectedColor = Color(color);
@@ -283,12 +311,15 @@ class _AddExpensePageState extends State<AddExpensePage> {
 /// Previously used categories; tapping one fills in its name and color.
 class _CategorySuggestions extends StatelessWidget {
   final void Function(String name, int color) onSelected;
+  final bool income;
 
-  const _CategorySuggestions({required this.onSelected});
+  const _CategorySuggestions({required this.onSelected, required this.income});
 
   @override
   Widget build(BuildContext context) {
-    final categories = context.watch<ExpenseProvider>().knownCategories;
+    final categories = context.watch<ExpenseProvider>().knownCategories(
+      income: income,
+    );
     if (categories.isEmpty) return const SizedBox.shrink();
 
     return Padding(

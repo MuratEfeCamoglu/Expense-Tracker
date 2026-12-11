@@ -5,8 +5,14 @@ import '../utils/format.dart';
 class BudgetCard extends StatelessWidget {
   final double spent;
   final double budget;
+  final String title;
 
-  const BudgetCard({super.key, required this.spent, required this.budget});
+  const BudgetCard({
+    super.key,
+    required this.spent,
+    required this.budget,
+    this.title = 'Aylık bütçe',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +37,7 @@ class BudgetCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Aylık bütçe', style: TextStyle(fontSize: 12, color: hint)),
+              Text(title, style: TextStyle(fontSize: 12, color: hint)),
               const Spacer(),
               Text(
                 '%${(ratio * 100).round()}',
@@ -51,7 +57,7 @@ class BudgetCard extends StatelessWidget {
               minHeight: 8,
               color: color,
               backgroundColor: color.withValues(alpha: 0.15),
-              semanticsLabel: 'Bütçe kullanımı',
+              semanticsLabel: '$title kullanımı',
             ),
           ),
           const SizedBox(height: 10),

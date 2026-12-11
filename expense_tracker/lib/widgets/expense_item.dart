@@ -47,82 +47,95 @@ class ExpenseItem extends StatelessWidget {
             ),
           ],
         ),
-        child: Container(
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              if (!isDarkMode)
-                BoxShadow(
-                  color: Colors.grey.withAlpha(26),
-                  spreadRadius: 2,
-                  blurRadius: 5,
-                  offset: const Offset(0, 3),
-                ),
-            ],
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Color(
-                              expense.color == 0 ? 0xFF000000 : expense.color,
+        child: GestureDetector(
+          onTap: onEdit == null ? null : () => onEdit!(context),
+          child: Container(
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: [
+                if (!isDarkMode)
+                  BoxShadow(
+                    color: Colors.grey.withAlpha(26),
+                    spreadRadius: 2,
+                    blurRadius: 5,
+                    offset: const Offset(0, 3),
+                  ),
+              ],
+            ),
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                // Info
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(
+                                expense.color == 0 ? 0xFF000000 : expense.color,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            expense.category,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: textColor,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              expense.category,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: textColor,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      DateFormat('d MMMM y, EEEE').format(expense.date),
-                      style: TextStyle(
-                        color: isDarkMode ? Colors.grey[400] : Colors.grey[600],
-                        fontSize: 12,
+                        ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 5),
+                      Text(
+                        DateFormat('d MMMM y, EEEE').format(expense.date),
+                        style: TextStyle(
+                          color: isDarkMode
+                              ? Colors.grey[400]
+                              : Colors.grey[600],
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              // Price
-              Text(
-                formatMoney(expense.amount),
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: textColor,
+                const SizedBox(width: 12),
+                // Price
+                Text(
+                  expense.isIncome
+                      ? '+${formatMoney(expense.amount)}'
+                      : formatMoney(expense.amount),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: expense.isIncome ? incomeColor(context) : textColor,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+
+/// Green that stays readable on both light and dark cards.
+Color incomeColor(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? Colors.green.shade300
+    : Colors.green.shade700;
 
 /// Deletes [expense] and offers to restore it from a snackbar.
 Future<void> deleteWithUndo(BuildContext context, Expense expense) async {
