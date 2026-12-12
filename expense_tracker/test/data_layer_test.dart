@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -285,6 +285,24 @@ CREATE TABLE expenses (
       await provider.addExpense(_e('Maaş', 500, now, income: true));
       expect(notifier.shown.length, 3);
     });
+
+    test(
+      'undoing a delete restores the entry without a second alert',
+      () async {
+        final notifier = _RecordingNotifier();
+        SharedPreferences.setMockInitialValues({'monthlyBudget': 100.0});
+        final provider = ExpenseProvider(notifier: notifier);
+        await pumpEventQueue();
+        await provider.addExpense(_e('Kira', 120, DateTime.now()));
+        expect(notifier.shown.length, 1);
+
+        final entry = provider.expenses.single;
+        await provider.deleteExpense(entry.id!);
+        await provider.restoreExpense(entry);
+        expect(provider.expenses.single.id, entry.id);
+        expect(notifier.shown.length, 1);
+      },
+    );
 
     test('month widget reports a budget overrun', () async {
       await initializeDateFormatting('tr_TR');

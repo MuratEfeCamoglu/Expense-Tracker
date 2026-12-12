@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -241,7 +241,7 @@ Future<void> deleteWithUndo(BuildContext context, Expense expense) async {
         action: SnackBarAction(
           label: 'Geri al',
           // Re-inserts with the same id.
-          onPressed: () => provider.addExpense(expense),
+          onPressed: () => provider.restoreExpense(expense),
         ),
       ),
     );

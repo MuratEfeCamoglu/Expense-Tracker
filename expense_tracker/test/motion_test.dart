@@ -3,7 +3,7 @@ import 'package:expense_tracker/utils/format.dart';
 import 'package:expense_tracker/widgets/budget_card.dart';
 import 'package:expense_tracker/widgets/expense_item.dart';
 import 'package:expense_tracker/widgets/motion.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';

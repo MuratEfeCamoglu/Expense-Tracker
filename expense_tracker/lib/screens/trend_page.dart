@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
@@ -184,7 +184,7 @@ class _TrendChart extends StatelessWidget {
                   return const SizedBox.shrink();
                 }
                 return SideTitleWidget(
-                  axisSide: meta.axisSide,
+                  meta: meta,
                   child: Text(
                     DateFormat('MMM').format(trend[i].month),
                     style: TextStyle(fontSize: 11, color: muted),

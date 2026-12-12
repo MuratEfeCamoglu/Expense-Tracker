@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
@@ -126,10 +126,7 @@ class ExpenseProvider with ChangeNotifier {
     await loadExpenses();
     if (pruneReceipts) {
       try {
-        await Receipts.prune({
-          for (final e in _expenses)
-            if (e.receipt case final r?) r,
-        });
+        await Receipts.prune({for (final e in _expenses) ?e.receipt});
       } catch (e) {
         debugPrint('Receipt cleanup failed: $e');
       }
@@ -237,11 +234,8 @@ class ExpenseProvider with ChangeNotifier {
 
     try {
       _expenses = await ExpenseDatabase.instance.readAllExpenses();
-      debugPrint('Loaded ${_expenses.length} expenses');
-      notifyListeners();
     } catch (e) {
       debugPrint('Error loading expenses: $e');
-      _expenses = []; // Fallback to empty list or handle error
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -320,8 +314,8 @@ class ExpenseProvider with ChangeNotifier {
         expense.date.year == now.year &&
         expense.date.month == now.month;
     final budgets = {
-      if (_monthlyBudget != null) null: _monthlyBudget!,
-      if (_categoryBudgets[expense.category] case final b?) expense.category: b,
+      null: ?_monthlyBudget,
+      expense.category: ?_categoryBudgets[expense.category],
     };
     double spent(String? category) => category == null
         ? getTotalForMonth(now.month, now.year)
@@ -348,6 +342,13 @@ class ExpenseProvider with ChangeNotifier {
         );
       }
     }
+  }
+
+  /// Puts back a deleted [expense] with its id; unlike [addExpense] it
+  /// raises no budget warning, which was already shown when it was added.
+  Future<void> restoreExpense(Expense expense) async {
+    await ExpenseDatabase.instance.create(expense);
+    await loadExpenses();
   }
 
   Future<void> deleteExpense(int id) async {
@@ -396,11 +397,9 @@ class ExpenseProvider with ChangeNotifier {
         .toList();
   }
 
-  // Calculate total for a specific month
-  double getTotalForMonth(int month, int year) {
-    var monthlyExpenses = getExpensesByMonth(month, year);
-    return monthlyExpenses.fold(0, (sum, item) => sum + item.amount);
-  }
+  /// Spending total of a month (1-12).
+  double getTotalForMonth(int month, int year) =>
+      getExpensesByMonth(month, year).fold(0, (sum, e) => sum + e.amount);
 
   // Get broken down data for the chart (grouped by color per month)
   Map<int, List<Map<String, dynamic>>> getMonthlyChartSegments(int year) {

@@ -1,5 +1,5 @@
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../utils/format.dart';
 
@@ -83,7 +83,7 @@ class ExpenseChart extends StatelessWidget {
                   if (month < 1 || month > 12) return const SizedBox.shrink();
                   final selected = month == selectedMonth;
                   return SideTitleWidget(
-                    axisSide: meta.axisSide,
+                    meta: meta,
                     space: 6,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
