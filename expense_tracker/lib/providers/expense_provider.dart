@@ -234,11 +234,8 @@ class ExpenseProvider with ChangeNotifier {
 
     try {
       _expenses = await ExpenseDatabase.instance.readAllExpenses();
-      debugPrint('Loaded ${_expenses.length} expenses');
-      notifyListeners();
     } catch (e) {
       debugPrint('Error loading expenses: $e');
-      _expenses = []; // Fallback to empty list or handle error
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -347,6 +344,13 @@ class ExpenseProvider with ChangeNotifier {
     }
   }
 
+  /// Puts back a deleted [expense] with its id; unlike [addExpense] it
+  /// raises no budget warning, which was already shown when it was added.
+  Future<void> restoreExpense(Expense expense) async {
+    await ExpenseDatabase.instance.create(expense);
+    await loadExpenses();
+  }
+
   Future<void> deleteExpense(int id) async {
     await ExpenseDatabase.instance.delete(id);
     await loadExpenses();
@@ -393,11 +397,9 @@ class ExpenseProvider with ChangeNotifier {
         .toList();
   }
 
-  // Calculate total for a specific month
-  double getTotalForMonth(int month, int year) {
-    var monthlyExpenses = getExpensesByMonth(month, year);
-    return monthlyExpenses.fold(0, (sum, item) => sum + item.amount);
-  }
+  /// Spending total of a month (1-12).
+  double getTotalForMonth(int month, int year) =>
+      getExpensesByMonth(month, year).fold(0, (sum, e) => sum + e.amount);
 
   // Get broken down data for the chart (grouped by color per month)
   Map<int, List<Map<String, dynamic>>> getMonthlyChartSegments(int year) {

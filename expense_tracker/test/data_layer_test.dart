@@ -286,6 +286,24 @@ CREATE TABLE expenses (
       expect(notifier.shown.length, 3);
     });
 
+    test(
+      'undoing a delete restores the entry without a second alert',
+      () async {
+        final notifier = _RecordingNotifier();
+        SharedPreferences.setMockInitialValues({'monthlyBudget': 100.0});
+        final provider = ExpenseProvider(notifier: notifier);
+        await pumpEventQueue();
+        await provider.addExpense(_e('Kira', 120, DateTime.now()));
+        expect(notifier.shown.length, 1);
+
+        final entry = provider.expenses.single;
+        await provider.deleteExpense(entry.id!);
+        await provider.restoreExpense(entry);
+        expect(provider.expenses.single.id, entry.id);
+        expect(notifier.shown.length, 1);
+      },
+    );
+
     test('month widget reports a budget overrun', () async {
       await initializeDateFormatting('tr_TR');
       SharedPreferences.setMockInitialValues({'monthlyBudget': 1000.0});

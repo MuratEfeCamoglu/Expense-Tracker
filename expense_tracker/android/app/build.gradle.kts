@@ -18,7 +18,8 @@ val hasReleaseKey = keystoreProperties.getProperty("storeFile") != null
 
 android {
     namespace = "com.example.expense_tracker"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 needs 37; Flutter 3.50 defaults to 36.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     lint {

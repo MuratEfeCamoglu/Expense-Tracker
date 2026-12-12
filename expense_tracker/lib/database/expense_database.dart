@@ -5,23 +5,18 @@ import '../models/expense.dart';
 class ExpenseDatabase {
   static final ExpenseDatabase instance = ExpenseDatabase._init();
 
-  static Database? _database;
+  /// Shared so that concurrent first calls open the database only once.
+  static Future<Database>? _database;
 
   ExpenseDatabase._init();
 
-  Future<Database> get database async {
-    if (_database != null) return _database!;
-
-    _database = await _initDB('expenses_v4.db');
-    return _database!;
-  }
+  Future<Database> get database => _database ??= _initDB('expenses_v4.db');
 
   Future<Database> _initDB(String filePath) async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, filePath);
 
-    // Increment version to force upgrade/recreate
-    return await openDatabase(
+    return openDatabase(
       path,
       version: 5,
       onCreate: _createDB,
@@ -102,8 +97,7 @@ CREATE TABLE expenses (
   Future<List<Expense>> readAllExpenses() async {
     final db = await instance.database;
 
-    final orderBy = 'date DESC';
-    final result = await db.query('expenses', orderBy: orderBy);
+    final result = await db.query('expenses', orderBy: 'date DESC');
 
     return result.map((json) => Expense.fromMap(json)).toList();
   }
@@ -138,8 +132,4 @@ CREATE TABLE expenses (
     return await db.delete('expenses', where: 'id = ?', whereArgs: [id]);
   }
 
-  Future<void> close() async {
-    final db = await instance.database;
-    db.close();
-  }
 }

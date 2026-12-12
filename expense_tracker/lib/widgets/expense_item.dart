@@ -241,7 +241,7 @@ Future<void> deleteWithUndo(BuildContext context, Expense expense) async {
         action: SnackBarAction(
           label: 'Geri al',
           // Re-inserts with the same id.
-          onPressed: () => provider.addExpense(expense),
+          onPressed: () => provider.restoreExpense(expense),
         ),
       ),
     );
