@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../screens/settings_page.dart';
 import '../screens/trend_page.dart';
 

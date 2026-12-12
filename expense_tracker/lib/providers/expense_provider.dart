@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
@@ -126,10 +126,7 @@ class ExpenseProvider with ChangeNotifier {
     await loadExpenses();
     if (pruneReceipts) {
       try {
-        await Receipts.prune({
-          for (final e in _expenses)
-            if (e.receipt case final r?) r,
-        });
+        await Receipts.prune({for (final e in _expenses) ?e.receipt});
       } catch (e) {
         debugPrint('Receipt cleanup failed: $e');
       }
@@ -320,8 +317,8 @@ class ExpenseProvider with ChangeNotifier {
         expense.date.year == now.year &&
         expense.date.month == now.month;
     final budgets = {
-      if (_monthlyBudget != null) null: _monthlyBudget!,
-      if (_categoryBudgets[expense.category] case final b?) expense.category: b,
+      null: ?_monthlyBudget,
+      expense.category: ?_categoryBudgets[expense.category],
     };
     double spent(String? category) => category == null
         ? getTotalForMonth(now.month, now.year)
