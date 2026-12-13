@@ -7,7 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'providers/expense_provider.dart';
-import 'screens/home_page.dart';
+import 'screens/main_shell.dart';
 import 'services/app_lock.dart';
 import 'services/month_widget.dart';
 import 'services/notification_service.dart';
@@ -46,6 +46,11 @@ Future<void> main() async {
     debugPrint('Shortcuts unavailable: $e');
   }
 }
+
+// Built once: rebuilding the theme (and its fonts) on every data change
+// made the whole app stutter.
+final _lightTheme = buildTheme(Brightness.light);
+final _darkTheme = buildTheme(Brightness.dark);
 
 ThemeData buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
@@ -91,6 +96,17 @@ ThemeData buildTheme(Brightness brightness) {
       ),
     ),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: ink,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
     // Material shared-axis motion between pages; iOS keeps its swipe-back.
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
@@ -143,8 +159,12 @@ class MyApp extends StatelessWidget {
           },
         ),
       ],
-      child: Consumer<ExpenseProvider>(
-        builder: (context, provider, child) {
+      // Only the settings the app shell depends on: entries changing must not
+      // rebuild every page.
+      child: Selector<ExpenseProvider, (ThemeMode, bool, bool)>(
+        selector: (_, p) => (p.themeMode, p.prefsLoaded, p.appLockEnabled),
+        builder: (context, settings, child) {
+          final (themeMode, prefsLoaded, appLockEnabled) = settings;
           return MaterialApp(
             navigatorKey: navigatorKey,
             title: 'Harcama Takibi',
@@ -152,17 +172,15 @@ class MyApp extends StatelessWidget {
             locale: const Locale('tr', 'TR'),
             supportedLocales: const [Locale('tr', 'TR')],
             localizationsDelegates: GlobalMaterialLocalizations.delegates,
-            theme: buildTheme(Brightness.light),
-            darkTheme: buildTheme(Brightness.dark),
-            themeMode: provider.themeMode,
-            home: const HomePage(),
+            theme: _lightTheme,
+            darkTheme: _darkTheme,
+            themeMode: themeMode,
+            home: const MainShell(),
             builder: authenticator == null
                 ? null
                 : (context, child) => AppLockGate(
                     // Prefs load asynchronously; until then trust main().
-                    enabled: provider.prefsLoaded
-                        ? provider.appLockEnabled
-                        : startLocked,
+                    enabled: prefsLoaded ? appLockEnabled : startLocked,
                     authenticator: authenticator!,
                     child: child!,
                   ),

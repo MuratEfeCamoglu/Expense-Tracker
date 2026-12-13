@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/expense_provider.dart';
 import '../utils/format.dart';
 import 'settings_page.dart';
+import '../widgets/expense_item.dart';
 
 /// Lists spending categories; tapping one sets or removes its monthly limit.
 class CategoryBudgetsPage extends StatelessWidget {
@@ -34,9 +35,10 @@ class CategoryBudgetsPage extends StatelessWidget {
               children: [
                 for (final name in names)
                   ListTile(
-                    leading: CircleAvatar(
-                      radius: 8,
-                      backgroundColor: Color(colors[name] ?? 0xFF9E9E9E),
+                    leading: CategoryTile(
+                      category: name,
+                      color: colors[name] ?? 0xFF9E9E9E,
+                      size: 36,
                     ),
                     title: Text(name),
                     subtitle: Text(

@@ -12,6 +12,9 @@ double? parseAmount(String text) {
   return double.tryParse(t);
 }
 
+/// Turkish upper case: "i" becomes "İ", which [String.toUpperCase] misses.
+String upperTr(String s) => s.replaceAll('i', 'İ').toUpperCase();
+
 /// Currencies an entry can be paid in; amounts are converted to ₺.
 const currencySymbols = {'TRY': '₺', 'USD': '\$', 'EUR': '€'};
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/expense.dart';
 import '../models/recurring.dart';
+import '../models/savings_goal.dart';
 
 /// Contents of a backup file: every entry plus the budget settings.
 class Backup {
@@ -9,12 +10,14 @@ class Backup {
   final double? monthlyBudget;
   final Map<String, double> categoryBudgets;
   final List<RecurringRule> recurring;
+  final List<SavingsGoal> savingsGoals;
 
   const Backup({
     required this.expenses,
     this.monthlyBudget,
     this.categoryBudgets = const {},
     this.recurring = const [],
+    this.savingsGoals = const [],
   });
 }
 
@@ -28,6 +31,7 @@ String backupToJson(Backup backup, {DateTime? createdAt}) =>
       'monthlyBudget': backup.monthlyBudget,
       'categoryBudgets': backup.categoryBudgets,
       'recurring': [for (final r in backup.recurring) r.toJson()],
+      'savingsGoals': [for (final g in backup.savingsGoals) g.toJson()],
       // Ids are left out; restoring assigns fresh ones.
       'entries': [
         for (final e in backup.expenses)
@@ -57,6 +61,11 @@ Backup parseBackup(String text) {
       recurring: [
         for (final r in json['recurring'] as List? ?? [])
           RecurringRule.fromJson(r as Map<String, dynamic>),
+      ],
+      // Missing in backups made before savings goals existed.
+      savingsGoals: [
+        for (final g in json['savingsGoals'] as List? ?? [])
+          SavingsGoal.fromJson(g as Map<String, dynamic>),
       ],
       expenses: [
         for (final e in json['entries'] as List)

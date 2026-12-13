@@ -30,9 +30,14 @@ class _TrendPageState extends State<TrendPage> {
     final muted = theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Trend')),
+      appBar: AppBar(title: const Text('Analiz')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           SegmentedButton<int>(
             segments: const [

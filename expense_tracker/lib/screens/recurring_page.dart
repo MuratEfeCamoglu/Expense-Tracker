@@ -33,9 +33,10 @@ class RecurringPage extends StatelessWidget {
               children: [
                 for (final rule in rules)
                   ListTile(
-                    leading: CircleAvatar(
-                      radius: 8,
-                      backgroundColor: Color(rule.color),
+                    leading: CategoryTile(
+                      category: rule.category,
+                      color: rule.color,
+                      size: 36,
                     ),
                     title: Text(rule.category),
                     subtitle: Text(

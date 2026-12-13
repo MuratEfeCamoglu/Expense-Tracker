@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../database/expense_database.dart';
 import '../models/expense.dart';
 import '../models/recurring.dart';
+import '../models/savings_goal.dart';
 import '../services/notification_service.dart';
 import '../services/receipts.dart';
 import '../utils/backup.dart';
@@ -28,6 +29,8 @@ class ExpenseProvider with ChangeNotifier {
   List<RecurringRule> _recurring = [];
   bool _appLockEnabled = false;
   bool _prefsLoaded = false;
+  List<SavingsGoal> _goals = [];
+  double? _expectedIncome;
 
   /// All entries, income included.
   List<Expense> get expenses => _expenses;
@@ -55,6 +58,12 @@ class ExpenseProvider with ChangeNotifier {
   /// Monthly repeating entries, ordered by next date.
   List<RecurringRule> get recurringRules => List.unmodifiable(_recurring);
 
+  /// Savings goals in the order they were created.
+  List<SavingsGoal> get savingsGoals => List.unmodifiable(_goals);
+
+  /// Income the user expects each month, for planning; null when not set.
+  double? get expectedIncome => _expectedIncome;
+
   ExpenseProvider({this.notifier}) {
     _loadPrefs();
   }
@@ -78,6 +87,8 @@ class ExpenseProvider with ChangeNotifier {
       _reminderTime = TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
     }
     _recurring = _readRecurring(prefs);
+    _goals = _readGoals(prefs);
+    _expectedIncome = prefs.getDouble('expectedIncome');
     _appLockEnabled = prefs.getBool(appLockKey) ?? false;
     for (final c in currencySymbols.keys) {
       if (prefs.getDouble('rate_$c') case final rate?) _rates[c] = rate;
@@ -93,6 +104,63 @@ class ExpenseProvider with ChangeNotifier {
       for (final r in jsonDecode(json) as List)
         RecurringRule.fromJson(r as Map<String, dynamic>),
     ];
+  }
+
+  static List<SavingsGoal> _readGoals(SharedPreferences prefs) {
+    final json = prefs.getString('savingsGoals');
+    if (json == null) return [];
+    return [
+      for (final g in jsonDecode(json) as List)
+        SavingsGoal.fromJson(g as Map<String, dynamic>),
+    ];
+  }
+
+  Future<void> _saveGoals(List<SavingsGoal> goals) async {
+    _goals = goals;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'savingsGoals',
+      jsonEncode([for (final g in goals) g.toJson()]),
+    );
+    notifyListeners();
+  }
+
+  /// Adds [goal], or replaces the goal with its id.
+  Future<void> saveGoal(SavingsGoal goal) {
+    final i = _goals.indexWhere((g) => g.id == goal.id);
+    return _saveGoals(
+      i < 0
+          ? [..._goals, goal]
+          : [..._goals.sublist(0, i), goal, ..._goals.sublist(i + 1)],
+    );
+  }
+
+  Future<void> deleteGoal(String id) =>
+      _saveGoals(_goals.where((g) => g.id != id).toList());
+
+  /// Puts [amount] into the goal; a negative amount takes money out.
+  Future<void> depositToGoal(String id, double amount, {DateTime? date}) {
+    final goal = _goals.firstWhere((g) => g.id == id);
+    return saveGoal(
+      goal.copyWith(
+        deposits: [
+          ...goal.deposits,
+          SavingsDeposit(amount, date ?? DateTime.now()),
+        ],
+      ),
+    );
+  }
+
+  /// Pass null to clear it.
+  Future<void> setExpectedIncome(double? income) async {
+    _expectedIncome = income;
+    final prefs = await SharedPreferences.getInstance();
+    if (income == null) {
+      await prefs.remove('expectedIncome');
+    } else {
+      await prefs.setDouble('expectedIncome', income);
+    }
+    notifyListeners();
   }
 
   Future<void> _saveRecurring(List<RecurringRule> rules) async {
@@ -229,8 +297,12 @@ class ExpenseProvider with ChangeNotifier {
   }
 
   Future<void> loadExpenses() async {
-    _isLoading = true;
-    notifyListeners();
+    // Only the first load shows a spinner; later reloads keep the list on
+    // screen so it does not flash and replay its animations.
+    if (_expenses.isEmpty) {
+      _isLoading = true;
+      notifyListeners();
+    }
 
     try {
       _expenses = await ExpenseDatabase.instance.readAllExpenses();
@@ -366,6 +438,7 @@ class ExpenseProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('categoryBudgets', jsonEncode(_categoryBudgets));
     await _saveRecurring(backup.recurring);
+    await _saveGoals([...backup.savingsGoals]);
     await setMonthlyBudget(backup.monthlyBudget);
     await loadExpenses();
   }
@@ -375,6 +448,7 @@ class ExpenseProvider with ChangeNotifier {
     monthlyBudget: _monthlyBudget,
     categoryBudgets: _categoryBudgets,
     recurring: _recurring,
+    savingsGoals: _goals,
   );
 
   /// Distinct category names mapped to their most recently used color,

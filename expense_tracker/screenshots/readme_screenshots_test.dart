@@ -189,17 +189,19 @@ void main() {
     await _capture(tester, 'search_filters');
   });
 
-  testWidgets('trend', (tester) async {
-    await _pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.menu));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Trend'));
-    await _capture(tester, 'trend');
-  });
-
-  testWidgets('drawer', (tester) async {
-    await _pumpApp(tester, dark: true);
-    await tester.tap(find.byIcon(Icons.menu));
-    await _capture(tester, 'drawer');
-  });
+  for (final (tab, name) in [
+    ('Analiz', 'trend'),
+    ('Gelir-Gider', 'cash_flow'),
+    ('Tasarruf', 'savings'),
+    ('Planlama', 'planning'),
+  ]) {
+    testWidgets(name, (tester) async {
+      await _pumpApp(tester);
+      // Analysis opens from the home page's top bar, the rest are tabs.
+      await tester.tap(
+        tab == 'Analiz' ? find.byTooltip(tab) : find.text(tab).last,
+      );
+      await _capture(tester, name);
+    });
+  }
 }

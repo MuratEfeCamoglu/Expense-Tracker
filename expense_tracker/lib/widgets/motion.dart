@@ -6,14 +6,58 @@ import '../utils/format.dart';
 bool reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
+/// How a card arrives: each page uses its own so they feel distinct.
+enum EntranceStyle {
+  /// Rises from slightly below.
+  rise,
+
+  /// Grows from slightly smaller with a soft overshoot.
+  pop,
+
+  /// Slides in from the side.
+  slide,
+}
+
 extension Entrance on Widget {
-  /// Fades and slides the widget in once, staggered by [index].
+  /// Fades the widget in once, staggered by [index], moving as [style] says.
   /// A new [id] replays the entrance (e.g. on month change).
-  Widget entrance(BuildContext context, {int index = 0, Object? id}) {
+  Widget entrance(
+    BuildContext context, {
+    int index = 0,
+    Object? id,
+    EntranceStyle style = EntranceStyle.rise,
+  }) {
     if (reduceMotion(context)) return this;
-    return animate(key: id == null ? null : ValueKey(id))
-        .fadeIn(delay: (50 * index.clamp(0, 8)).ms, duration: 320.ms)
-        .slideY(begin: 0.12, end: 0, curve: Curves.easeOutCubic);
+    final delay = (50 * index.clamp(0, 8)).ms;
+    final a = animate(
+      key: id == null ? null : ValueKey(id),
+    ).fadeIn(delay: delay, duration: 320.ms);
+    return switch (style) {
+      EntranceStyle.rise => a.slideY(
+        begin: 0.12,
+        end: 0,
+        curve: Curves.easeOutCubic,
+      ),
+      EntranceStyle.pop => a.scale(
+        begin: const Offset(0.92, 0.92),
+        duration: 450.ms,
+        curve: Curves.easeOutBack,
+      ),
+      EntranceStyle.slide => a.slideX(
+        begin: index.isEven ? -0.06 : 0.06,
+        end: 0,
+        duration: 380.ms,
+        curve: Curves.easeOutCubic,
+      ),
+    };
+  }
+
+  /// Bobs gently up and down a few times after appearing, then rests.
+  Widget floating(BuildContext context) {
+    if (reduceMotion(context)) return this;
+    return animate(
+      onPlay: (c) => c.repeat(reverse: true, count: 4),
+    ).moveY(begin: -4, end: 4, duration: 1600.ms, curve: Curves.easeInOut);
   }
 }
 

@@ -131,5 +131,4 @@ CREATE TABLE expenses (
 
     return await db.delete('expenses', where: 'id = ?', whereArgs: [id]);
   }
-
 }

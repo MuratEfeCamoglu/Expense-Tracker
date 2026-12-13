@@ -8,6 +8,8 @@ import '../providers/expense_provider.dart';
 import '../services/receipts.dart';
 import '../utils/format.dart';
 import '../widgets/receipt_view.dart';
+import '../widgets/expense_item.dart';
+import '../utils/category_icons.dart';
 
 class AddExpensePage extends StatefulWidget {
   final Expense? expenseToEdit;
@@ -548,9 +550,17 @@ class _CategorySuggestions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final categories = context.watch<ExpenseProvider>().knownCategories(
+    final known = context.watch<ExpenseProvider>().knownCategories(
       income: income,
     );
+    final lower = {for (final k in known.keys) k.toLowerCase()};
+    // Popular subscriptions follow the user's own categories.
+    final categories = {
+      ...known,
+      if (!income)
+        for (final (name, color) in subscriptionPresets)
+          if (!lower.contains(name.toLowerCase())) name: color,
+    };
     if (categories.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -564,9 +574,10 @@ class _CategorySuggestions extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: ActionChip(
-                  avatar: CircleAvatar(
-                    backgroundColor: Color(entry.value),
-                    radius: 6,
+                  avatar: CategoryTile(
+                    category: entry.key,
+                    color: entry.value,
+                    size: 22,
                   ),
                   label: Text(entry.key),
                   onPressed: () => onSelected(entry.key, entry.value),

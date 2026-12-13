@@ -1,4 +1,3 @@
-import 'package:animations/animations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
@@ -9,15 +8,14 @@ import '../utils/format.dart';
 import '../utils/trend.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/change_text.dart';
-import '../widgets/custom_drawer.dart';
 import '../widgets/expense_chart.dart';
 import '../widgets/expense_item.dart';
 import '../widgets/motion.dart';
-import '../widgets/quick_add_sheet.dart';
 
-import 'add_expense_page.dart';
 import 'expense_search.dart';
 import 'monthly_profile_page.dart';
+import 'settings_page.dart';
+import 'trend_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -30,7 +28,6 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: const CustomDrawer(),
       body: Consumer<ExpenseProvider>(
         builder: (context, provider, child) {
           final selectedDate = provider.selectedDate;
@@ -70,13 +67,23 @@ class _HomePageState extends State<HomePage> {
                 floating: true,
                 pinned: true,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                leading: Builder(
-                  builder: (context) => IconButton(
-                    icon: const Icon(Icons.menu),
-                    onPressed: () => Scaffold.of(context).openDrawer(),
+                leading: IconButton(
+                  icon: const Icon(Icons.settings_outlined),
+                  tooltip: 'Ayarlar',
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const SettingsPage()),
                   ),
                 ),
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.insights_outlined),
+                    tooltip: 'Analiz',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const TrendPage()),
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.search),
                     tooltip: 'Ara',
@@ -137,9 +144,9 @@ class _HomePageState extends State<HomePage> {
                                   ),
                                 ),
                             child: Text(
-                              DateFormat(
-                                'MMMM yyyy',
-                              ).format(selectedDate).toUpperCase(),
+                              upperTr(
+                                DateFormat('MMMM yyyy').format(selectedDate),
+                              ),
                               key: ValueKey(monthId),
                               style: TextStyle(
                                 fontSize: 12,
@@ -352,40 +359,16 @@ class _HomePageState extends State<HomePage> {
                     },
                   ),
                 ),
-              // Keeps the last card clear of the floating button.
-              const SliverToBoxAdapter(child: SizedBox(height: 96)),
+              // Keeps the last card clear of the tab bar.
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 24 + MediaQuery.paddingOf(context).bottom,
+                ),
+              ),
             ],
           );
         },
       ),
-      floatingActionButton: Consumer<ExpenseProvider>(
-        // GestureDetector rather than tooltip: a tooltip would take the
-        // long press.
-        builder: (context, provider, child) => Semantics(
-          label: 'Kayıt ekle',
-          onLongPressHint: 'Hızlı ekle',
-          child: GestureDetector(
-            onLongPress: () => showQuickAdd(context),
-            // Container transform: the button grows into the add page.
-            child: OpenContainer(
-              transitionDuration: const Duration(milliseconds: 450),
-              closedShape: const CircleBorder(),
-              closedElevation: 6,
-              closedColor: Theme.of(context).colorScheme.primary,
-              openColor: Theme.of(context).scaffoldBackgroundColor,
-              middleColor: Theme.of(context).scaffoldBackgroundColor,
-              openBuilder: (context, _) =>
-                  AddExpensePage(initialDate: provider.selectedDate),
-              closedBuilder: (context, open) => FloatingActionButton(
-                elevation: 0,
-                onPressed: open,
-                child: const Icon(Icons.add),
-              ),
-            ),
-          ),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 }

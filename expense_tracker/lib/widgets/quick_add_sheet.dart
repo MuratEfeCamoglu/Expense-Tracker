@@ -51,7 +51,11 @@ class _QuickAddSheet extends StatelessWidget {
             ),
           for (final e in recent)
             ListTile(
-              leading: CircleAvatar(radius: 8, backgroundColor: Color(e.color)),
+              leading: CategoryTile(
+                category: e.category,
+                color: e.color,
+                size: 36,
+              ),
               title: Text(e.category),
               trailing: Text(
                 '${e.isIncome ? '+' : ''}${formatMoney(e.amount)}',

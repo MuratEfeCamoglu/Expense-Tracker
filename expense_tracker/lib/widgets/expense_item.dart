@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
 import '../screens/add_expense_page.dart';
+import '../utils/category_icons.dart';
 import '../utils/format.dart';
 import 'motion.dart';
 import 'receipt_view.dart';
@@ -150,8 +151,7 @@ class ExpenseItem extends StatelessWidget {
   }
 }
 
-/// Rounded tile tinted with the category colour, showing its initial;
-/// income entries get a small arrow badge.
+/// [CategoryTile] of an entry; income entries get a small arrow badge.
 class CategoryAvatar extends StatelessWidget {
   final Expense expense;
   final double size;
@@ -160,44 +160,16 @@ class CategoryAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.primary;
-    final color = expense.color == 0 ? ink : Color(expense.color);
-    final name = expense.category.trim();
-    var initial = name.isEmpty ? '?' : name.characters.first;
-    // Dart's toUpperCase is not Turkish-aware for the dotted i.
-    initial = initial == 'i' ? 'İ' : initial.toUpperCase();
-
     return SizedBox(
       width: size,
       height: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
-            width: size,
-            height: size,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(size * 0.32),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  color.withValues(alpha: 0.28),
-                  color.withValues(alpha: 0.12),
-                ],
-              ),
-            ),
-            child: ExcludeSemantics(
-              child: Text(
-                initial,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: size * 0.42,
-                  color: color,
-                ),
-              ),
-            ),
+          CategoryTile(
+            category: expense.category,
+            color: expense.color,
+            size: size,
           ),
           if (expense.isIncome)
             Positioned(
@@ -218,6 +190,61 @@ class CategoryAvatar extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Rounded tile tinted with the category colour, showing the category's
+/// icon (in the brand colour for known services) or else its initial.
+class CategoryTile extends StatelessWidget {
+  final String category;
+  final int color;
+  final double size;
+
+  const CategoryTile({
+    super.key,
+    required this.category,
+    required this.color,
+    this.size = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = Theme.of(context).colorScheme.primary;
+    final style = categoryStyle(category);
+    final value = style?.brandColor ?? color;
+    // Black (the default) would vanish on dark cards.
+    final tint = value == 0 || value == 0xFF000000 ? ink : Color(value);
+    final Widget glyph;
+    if (style != null) {
+      glyph = Icon(style.icon, size: size * 0.5, color: tint);
+    } else {
+      final name = category.trim();
+      final initial = name.isEmpty ? '?' : name.characters.first;
+      glyph = Text(
+        // Dart's toUpperCase is not Turkish-aware for the dotted i.
+        upperTr(initial),
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          fontSize: size * 0.42,
+          color: tint,
+        ),
+      );
+    }
+
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * 0.32),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [tint.withValues(alpha: 0.28), tint.withValues(alpha: 0.12)],
+        ),
+      ),
+      child: ExcludeSemantics(child: glyph),
     );
   }
 }

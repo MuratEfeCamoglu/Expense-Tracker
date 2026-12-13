@@ -7,6 +7,7 @@ import '../providers/expense_provider.dart';
 import '../utils/comparison.dart';
 import '../utils/format.dart';
 import '../widgets/change_text.dart';
+import '../widgets/expense_item.dart';
 
 enum SortOption {
   dateNewest,
@@ -286,9 +287,10 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                 final percentage =
                     ((data['amount'] as double) / totalMonthAmount) * 100;
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Color(data['color']),
-                    radius: 8,
+                  leading: CategoryTile(
+                    category: data['name'] as String,
+                    color: data['color'] as int,
+                    size: 36,
                   ),
                   title: Text(data['name']),
                   subtitle: Text(

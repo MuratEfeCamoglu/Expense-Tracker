@@ -67,7 +67,7 @@ void main() {
       _wrap(
         CategoryAvatar(
           expense: Expense(
-            category: 'ikramiye',
+            category: 'iade',
             amount: 10,
             date: DateTime(2026, 1, 1),
             isIncome: true,
