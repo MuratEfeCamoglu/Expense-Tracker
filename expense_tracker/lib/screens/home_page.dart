@@ -6,6 +6,7 @@ import '../providers/expense_provider.dart';
 import '../models/expense.dart';
 import '../utils/format.dart';
 import '../utils/trend.dart';
+import '../widgets/app_card.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/change_text.dart';
 import '../widgets/expense_chart.dart';
@@ -32,9 +33,7 @@ class _HomePageState extends State<HomePage> {
         builder: (context, provider, child) {
           final selectedDate = provider.selectedDate;
           final expenses = provider.currentMonthEntries;
-
-          // Sort by date desc
-          expenses.sort((a, b) => b.date.compareTo(a.date));
+          final indexById = {for (final (i, e) in expenses.indexed) e.id: i};
 
           final total = provider.getTotalForMonth(
             selectedDate.month,
@@ -177,10 +176,7 @@ class _HomePageState extends State<HomePage> {
                           horizontal: 16,
                           vertical: 12,
                         ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).cardColor,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                        decoration: cardDecoration(context),
                         child: Row(
                           children: [
                             Text(
@@ -335,12 +331,8 @@ class _HomePageState extends State<HomePage> {
                     childCount: expenses.length,
                     // Keeps row state (and its played entrance) when rows
                     // shift, so only new rows animate in.
-                    findChildIndexCallback: (key) {
-                      final i = expenses.indexWhere(
-                        (e) => ValueKey(e.id) == key,
-                      );
-                      return i < 0 ? null : i;
-                    },
+                    findChildIndexCallback: (key) =>
+                        key is ValueKey<int?> ? indexById[key.value] : null,
                   ),
                 ),
               // Keeps the last card clear of the tab bar.
@@ -391,10 +383,7 @@ class _IncomeSummary extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: cardDecoration(context),
       child: Row(
         children: [
           cell('Gelir', '+${formatMoney(income)}', incomeColor(context)),
@@ -466,10 +455,7 @@ class _PaceSummary extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: cardDecoration(context),
       child: Column(
         children: [
           Row(

@@ -61,6 +61,26 @@ extension Entrance on Widget {
   }
 }
 
+/// Confirmation for a finished save: a check that pops in beside [text].
+SnackBar successSnackBar(String text, {SnackBarAction? action}) => SnackBar(
+  action: action,
+  content: Row(
+    children: [
+      const Icon(
+        Icons.check_circle_rounded,
+        color: Color(0xFF30D158),
+        size: 20,
+      ).animate().scale(
+        begin: const Offset(0.4, 0.4),
+        duration: 400.ms,
+        curve: Curves.easeOutBack,
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Text(text)),
+    ],
+  ),
+);
+
 /// Money text that counts from its previous value to [value].
 class AnimatedMoney extends StatelessWidget {
   final double value;
@@ -71,6 +91,9 @@ class AnimatedMoney extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = (this.style ?? const TextStyle()).copyWith(
+      fontFeatures: tabularFigures,
+    );
     if (reduceMotion(context)) {
       return Text('$prefix${formatMoney(value)}', style: style);
     }

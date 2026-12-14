@@ -306,6 +306,10 @@ class ExpenseProvider with ChangeNotifier {
 
     try {
       _expenses = await ExpenseDatabase.instance.readAllExpenses();
+      _byMonth = {};
+      for (final e in _expenses) {
+        (_byMonth[_monthKey(e.date.month, e.date.year)] ??= []).add(e);
+      }
     } catch (e) {
       debugPrint('Error loading expenses: $e');
     } finally {
@@ -314,24 +318,28 @@ class ExpenseProvider with ChangeNotifier {
     }
   }
 
-  /// Income and spending entries of the selected month.
-  List<Expense> get currentMonthEntries {
-    return _expenses
-        .where(
-          (e) =>
-              e.date.month == _selectedDate.month &&
-              e.date.year == _selectedDate.year,
-        )
-        .toList();
-  }
+  /// Entries grouped by month, each list newest first; rebuilt on every
+  /// load so month queries skip a scan of all entries.
+  Map<int, List<Expense>> _byMonth = {};
+
+  static int _monthKey(int month, int year) => year * 12 + month - 1;
+
+  /// All entries (income included) of a month (1-12), newest first.
+  List<Expense> entriesForMonth(int month, int year) =>
+      List.unmodifiable(_byMonth[_monthKey(month, year)] ?? const []);
+
+  /// Income and spending entries of the selected month, newest first.
+  List<Expense> get currentMonthEntries =>
+      entriesForMonth(_selectedDate.month, _selectedDate.year);
 
   /// Spending entries of the selected month.
   List<Expense> get currentMonthExpenses =>
-      currentMonthEntries.where((e) => !e.isIncome).toList();
+      getExpensesByMonth(_selectedDate.month, _selectedDate.year);
 
-  double getIncomeForMonth(int month, int year) => _expenses
-      .where((e) => e.isIncome && e.date.month == month && e.date.year == year)
-      .fold(0, (sum, e) => sum + e.amount);
+  double getIncomeForMonth(int month, int year) => entriesForMonth(
+    month,
+    year,
+  ).where((e) => e.isIncome).fold(0, (sum, e) => sum + e.amount);
 
   double getCategoryTotalForMonth(String category, int month, int year) =>
       getExpensesByMonth(month, year)
@@ -463,13 +471,8 @@ class ExpenseProvider with ChangeNotifier {
   }
 
   /// Spending entries of a month (1-12); income is left out.
-  List<Expense> getExpensesByMonth(int month, int year) {
-    return _expenses
-        .where(
-          (e) => !e.isIncome && e.date.month == month && e.date.year == year,
-        )
-        .toList();
-  }
+  List<Expense> getExpensesByMonth(int month, int year) =>
+      entriesForMonth(month, year).where((e) => !e.isIncome).toList();
 
   /// Spending total of a month (1-12).
   double getTotalForMonth(int month, int year) =>
@@ -513,5 +516,7 @@ List<Expense> searchExpenses(List<Expense> all, String query) {
       .toList();
 }
 
+final _iForms = RegExp('[İIı]');
+
 // Dart lowercases "İ" to "i̇" (with a combining dot), so fold all i forms.
-String _fold(String s) => s.replaceAll(RegExp('[İIı]'), 'i').toLowerCase();
+String _fold(String s) => s.replaceAll(_iForms, 'i').toLowerCase();

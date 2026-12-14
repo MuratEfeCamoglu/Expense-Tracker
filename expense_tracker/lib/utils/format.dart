@@ -1,4 +1,9 @@
+import 'dart:ui' show FontFeature;
+
 import 'package:intl/intl.dart';
+
+/// Digits of equal width, so amounts line up and counting text stays still.
+const tabularFigures = [FontFeature.tabularFigures()];
 
 final _money = NumberFormat.currency(locale: 'tr_TR', symbol: '₺');
 

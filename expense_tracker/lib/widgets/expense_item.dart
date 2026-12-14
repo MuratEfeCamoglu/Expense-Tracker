@@ -7,6 +7,7 @@ import '../providers/expense_provider.dart';
 import '../screens/add_expense_page.dart';
 import '../utils/category_icons.dart';
 import '../utils/format.dart';
+import 'app_card.dart';
 import 'motion.dart';
 import 'receipt_view.dart';
 
@@ -25,7 +26,6 @@ class ExpenseItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = Theme.of(context).cardColor;
     final textColor = isDarkMode ? Colors.white : Colors.black;
 
     return Padding(
@@ -36,17 +36,17 @@ class ExpenseItem extends StatelessWidget {
           children: [
             SlidableAction(
               onPressed: onEdit,
-              icon: Icons.edit,
+              icon: Icons.edit_outlined,
               label: 'Düzenle',
               backgroundColor: Colors.grey.shade600,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: cardRadius,
             ),
             SlidableAction(
               onPressed: onDelete,
-              icon: Icons.delete,
+              icon: Icons.delete_outline,
               label: 'Sil',
               backgroundColor: Colors.red.shade400,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: cardRadius,
             ),
           ],
         ),
@@ -54,19 +54,7 @@ class ExpenseItem extends StatelessWidget {
           child: GestureDetector(
             onTap: onEdit == null ? null : () => onEdit!(context),
             child: Container(
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  if (!isDarkMode)
-                    BoxShadow(
-                      color: Colors.grey.withAlpha(26),
-                      spreadRadius: 2,
-                      blurRadius: 5,
-                      offset: const Offset(0, 3),
-                    ),
-                ],
-              ),
+              decoration: cardDecoration(context),
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
@@ -117,6 +105,7 @@ class ExpenseItem extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
+                          fontFeatures: tabularFigures,
                           color: expense.isIncome
                               ? incomeColor(context)
                               : textColor,

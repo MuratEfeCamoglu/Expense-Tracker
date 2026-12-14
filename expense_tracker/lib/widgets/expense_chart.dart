@@ -19,7 +19,8 @@ class ExpenseChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
     final ink = Theme.of(context).colorScheme.primary;
-    final track = isDarkMode ? Colors.grey[800] : Colors.grey[200];
+    final accent = Theme.of(context).colorScheme.secondary;
+    final track = isDarkMode ? Colors.grey[850] : Colors.grey[200];
 
     // Find max value for Y-axis normalization
     double maxY = 0;
@@ -90,7 +91,7 @@ class ExpenseChart extends StatelessWidget {
                         child: Text(
                           DateFormat('MMM').format(DateTime(2000, month)),
                           style: TextStyle(
-                            color: selected ? ink : Colors.grey,
+                            color: selected ? accent : Colors.grey,
                             fontWeight: selected
                                 ? FontWeight.w800
                                 : FontWeight.w600,
@@ -125,14 +126,17 @@ class ExpenseChart extends StatelessWidget {
                 BarChartRodData(
                   toY: currentY,
                   width: 16,
-                  borderRadius: BorderRadius.circular(4),
+                  // Rounded tops, flat on the baseline.
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(6),
+                  ),
                   rodStackItems: stackItems,
                   color: Colors.transparent,
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: maxY * 1.2,
                     color: month == selectedMonth
-                        ? ink.withValues(alpha: 0.12)
+                        ? accent.withValues(alpha: isDarkMode ? 0.22 : 0.12)
                         : track,
                   ),
                 ),

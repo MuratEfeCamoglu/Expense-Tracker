@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/expense.dart';
@@ -5,6 +6,7 @@ import '../providers/expense_provider.dart';
 import '../screens/add_expense_page.dart';
 import '../utils/format.dart';
 import 'expense_item.dart';
+import 'motion.dart';
 
 /// Opened by long-pressing the add button: re-adds a recent entry, dated
 /// now, in one tap.
@@ -87,13 +89,12 @@ class _QuickAddSheet extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
     final added = await provider.repeatEntry(template);
+    HapticFeedback.mediumImpact();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '${added.category} ${formatMoney(added.amount)} eklendi',
-          ),
+        successSnackBar(
+          '${added.category} ${formatMoney(added.amount)} eklendi',
           action: SnackBarAction(
             label: 'Geri al',
             onPressed: () => provider.deleteExpense(added.id!),

@@ -101,7 +101,7 @@ class _AddButtonState extends State<_AddButton> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final ink = theme.colorScheme.primary;
+    final accent = theme.colorScheme.secondary;
     final still = reduceMotion(context);
     const size = _barHeight - 16;
     return Semantics(
@@ -122,35 +122,48 @@ class _AddButtonState extends State<_AddButton> {
             scale: _down ? 0.88 : 1,
             duration: const Duration(milliseconds: 140),
             curve: Curves.easeOut,
-            // Container transform: the button grows into the add page.
-            child: OpenContainer(
-              transitionDuration: const Duration(milliseconds: 450),
-              closedShape: const CircleBorder(),
-              closedElevation: 0,
-              closedColor: ink,
-              openColor: theme.scaffoldBackgroundColor,
-              middleColor: theme.scaffoldBackgroundColor,
-              openBuilder: (context, _) => AddExpensePage(
-                initialDate: context.read<ExpenseProvider>().selectedDate,
+            // Soft glow in the button's own hue, not a gray shadow.
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.35),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              closedBuilder: (context, open) => InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  open();
-                },
-                child: SizedBox.square(
-                  dimension: size,
-                  child: AnimatedRotation(
-                    turns: _down ? 0.125 : 0,
-                    duration: still
-                        ? Duration.zero
-                        : const Duration(milliseconds: 260),
-                    curve: Curves.easeOutBack,
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 28,
-                      color: theme.colorScheme.onPrimary,
+              // Container transform: the button grows into the add page.
+              child: OpenContainer(
+                transitionDuration: const Duration(milliseconds: 450),
+                closedShape: const CircleBorder(),
+                closedElevation: 0,
+                closedColor: accent,
+                openColor: theme.scaffoldBackgroundColor,
+                middleColor: theme.scaffoldBackgroundColor,
+                openBuilder: (context, _) => AddExpensePage(
+                  initialDate: context.read<ExpenseProvider>().selectedDate,
+                ),
+                closedBuilder: (context, open) => InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    open();
+                  },
+                  child: SizedBox.square(
+                    dimension: size,
+                    child: AnimatedRotation(
+                      turns: _down ? 0.125 : 0,
+                      duration: still
+                          ? Duration.zero
+                          : const Duration(milliseconds: 260),
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        Icons.add_rounded,
+                        size: 28,
+                        color: theme.colorScheme.onSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -240,7 +253,7 @@ class _FloatingTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final ink = theme.colorScheme.primary;
+    final accent = theme.colorScheme.secondary;
     final still = reduceMotion(context);
 
     return SafeArea(
@@ -290,7 +303,7 @@ class _FloatingTabBar extends StatelessWidget {
                         heightFactor: 1,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: ink.withValues(alpha: dark ? 0.16 : 0.08),
+                            color: accent.withValues(alpha: dark ? 0.2 : 0.1),
                             borderRadius: BorderRadius.circular(
                               (_barHeight - 12) / 2,
                             ),
@@ -341,8 +354,10 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = Theme.of(context).colorScheme.primary;
-    final color = selected ? ink : ink.withValues(alpha: 0.5);
+    final scheme = Theme.of(context).colorScheme;
+    final color = selected
+        ? scheme.secondary
+        : scheme.primary.withValues(alpha: 0.5);
     final still = reduceMotion(context);
     return Semantics(
       button: true,

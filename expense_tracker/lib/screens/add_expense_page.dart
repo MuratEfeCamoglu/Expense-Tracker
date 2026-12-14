@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -10,6 +11,7 @@ import '../services/receipts.dart';
 import '../utils/format.dart';
 import '../widgets/receipt_view.dart';
 import '../widgets/expense_item.dart';
+import '../widgets/motion.dart';
 import '../utils/category_icons.dart';
 
 class AddExpensePage extends StatefulWidget {
@@ -237,8 +239,11 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
       if (mounted) {
         final messenger = ScaffoldMessenger.of(context);
+        HapticFeedback.mediumImpact();
         Navigator.pop(context);
-        messenger.showSnackBar(const SnackBar(content: Text('Kaydedildi')));
+        messenger.showSnackBar(
+          successSnackBar('$categoryText ${formatMoney(amount)} kaydedildi'),
+        );
       }
     } catch (e) {
       if (mounted) {

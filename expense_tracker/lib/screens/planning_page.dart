@@ -21,7 +21,7 @@ class PlanningPage extends StatelessWidget {
     final provider = context.watch<ExpenseProvider>();
     final now = DateTime.now();
     final plan = monthPlan(
-      entries: provider.expenses,
+      entries: provider.entriesForMonth(now.month, now.year),
       month: now,
       now: now,
       expectedIncome: provider.expectedIncome,

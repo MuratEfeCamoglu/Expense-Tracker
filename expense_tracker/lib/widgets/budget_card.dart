@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../utils/format.dart';
+import 'app_card.dart';
 import 'motion.dart';
 
 /// Shows how much of the monthly budget the selected month has used.
@@ -25,7 +26,7 @@ class BudgetCard extends StatelessWidget {
         ? Colors.red.shade400
         : ratio >= 0.8
         ? Colors.orange.shade600
-        : theme.colorScheme.primary;
+        : theme.colorScheme.secondary;
     final hint = theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7);
     final still = reduceMotion(context);
     Widget percent = Text(
@@ -40,10 +41,7 @@ class BudgetCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.cardColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -79,7 +77,10 @@ class BudgetCard extends StatelessWidget {
             children: [
               Text(
                 '${formatMoney(spent)} / ${formatMoney(budget)}',
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontFeatures: tabularFigures,
+                ),
               ),
               const Spacer(),
               Text(

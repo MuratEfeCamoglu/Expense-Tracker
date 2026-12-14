@@ -8,7 +8,7 @@ Future<File> _resolve(String? name, String? path) async =>
     path != null ? File(path) : Receipts.file(name!);
 
 /// Small receipt preview; tapping opens it full screen.
-class ReceiptThumbnail extends StatelessWidget {
+class ReceiptThumbnail extends StatefulWidget {
   final String? name;
   final String? path;
   final double size;
@@ -17,7 +17,24 @@ class ReceiptThumbnail extends StatelessWidget {
     : assert(name != null || path != null);
 
   @override
+  State<ReceiptThumbnail> createState() => _ReceiptThumbnailState();
+}
+
+class _ReceiptThumbnailState extends State<ReceiptThumbnail> {
+  // Resolved once, not on every rebuild of the row.
+  late Future<File> _file = _resolve(widget.name, widget.path);
+
+  @override
+  void didUpdateWidget(ReceiptThumbnail old) {
+    super.didUpdateWidget(old);
+    if (old.name != widget.name || old.path != widget.path) {
+      _file = _resolve(widget.name, widget.path);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final ReceiptThumbnail(:name, :path, :size) = widget;
     return Semantics(
       button: true,
       label: 'Fişi aç',
@@ -25,10 +42,21 @@ class ReceiptThumbnail extends StatelessWidget {
         onTap: () => showReceipt(context, name: name, path: path),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: SizedBox.square(
-            dimension: size,
+          child: Container(
+            width: size,
+            height: size,
+            // Inset hairline in pure black/white so the photo edge never
+            // blends into the card or picks up a tinted fringe.
+            foregroundDecoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0x1AFFFFFF)
+                    : const Color(0x1A000000),
+              ),
+            ),
             child: FutureBuilder<File>(
-              future: _resolve(name, path),
+              future: _file,
               builder: (context, snapshot) => snapshot.hasData
                   ? Image.file(
                       snapshot.data!,

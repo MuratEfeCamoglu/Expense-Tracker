@@ -29,9 +29,7 @@ class _CashFlowPageState extends State<CashFlowPage> {
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
     final trend = monthlyTrend(provider.expenses, _month, 6);
-    final entries = provider.expenses.where(
-      (e) => e.date.year == _month.year && e.date.month == _month.month,
-    );
+    final entries = provider.entriesForMonth(_month.month, _month.year);
     final incomeByCategory = categoryTotals(entries.where((e) => e.isIncome));
     final spendByCategory = categoryTotals(entries.where((e) => !e.isIncome));
     final income = trend.last.income;

@@ -60,12 +60,20 @@ ThemeData buildTheme(Brightness brightness) {
   final base = ThemeData(brightness: brightness);
 
   return ThemeData(
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: ink,
-      brightness: brightness,
-      // A black/white seed otherwise yields a pink-tinted palette.
-      dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
-    ).copyWith(primary: ink, onPrimary: onInk),
+    colorScheme:
+        ColorScheme.fromSeed(
+          seedColor: ink,
+          brightness: brightness,
+          // A black/white seed otherwise yields a pink-tinted palette.
+          dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
+          // Secondary = the one brand accent, kept to ~10% of the screen: the add
+          // button, the selected tab and month, and budget progress.
+        ).copyWith(
+          primary: ink,
+          onPrimary: onInk,
+          secondary: dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF),
+          onSecondary: Colors.white,
+        ),
     scaffoldBackgroundColor: dark
         ? const Color(0xFF1C1C1E)
         : const Color(0xFFF2F2F7),

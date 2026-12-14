@@ -164,9 +164,7 @@ class _GoalCard extends StatelessWidget {
       if (deposit && !goal.reached && goal.saved + amount >= goal.target) {
         HapticFeedback.heavyImpact();
         messenger.showSnackBar(
-          SnackBar(
-            content: Text('Tebrikler! "${goal.name}" hedefine ulaştınız'),
-          ),
+          successSnackBar('Tebrikler! "${goal.name}" hedefine ulaştınız'),
         );
       } else {
         HapticFeedback.lightImpact();
