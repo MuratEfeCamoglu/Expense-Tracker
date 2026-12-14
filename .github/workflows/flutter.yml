@@ -31,9 +31,7 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
-      # material.dart is deprecated in 3.50 in favour of the material_ui
-      # package; infos are listed but don't fail the build until that move.
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze
 
       - run: flutter test
 

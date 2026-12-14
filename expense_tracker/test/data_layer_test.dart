@@ -203,7 +203,7 @@ CREATE TABLE expenses (
       expect(provider.currentMonthExpenses.length, 3);
 
       final segments = provider.getMonthlyChartSegments(2026)[3]!;
-      final byColor = {for (final s in segments) s['color']: s['amount']};
+      final byColor = {for (final s in segments) s.color: s.amount};
       expect(byColor, {1: 100.0, 2: 50.0, 3: 1000.0});
     });
 

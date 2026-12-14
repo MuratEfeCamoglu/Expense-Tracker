@@ -171,7 +171,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<ExpenseProvider>(context);
+    final provider = context.watch<ExpenseProvider>();
     final isDark = provider.themeMode == ThemeMode.dark;
     final budget = provider.monthlyBudget;
     final reminder = provider.reminderTime;

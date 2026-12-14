@@ -475,36 +475,29 @@ class ExpenseProvider with ChangeNotifier {
   double getTotalForMonth(int month, int year) =>
       getExpensesByMonth(month, year).fold(0, (sum, e) => sum + e.amount);
 
-  // Get broken down data for the chart (grouped by color per month)
-  Map<int, List<Map<String, dynamic>>> getMonthlyChartSegments(int year) {
-    Map<int, List<Map<String, dynamic>>> segments = {};
+  /// Spending of each month (1-12) of [year], summed per category color.
+  Map<int, List<({int color, double amount})>> getMonthlyChartSegments(
+    int year,
+  ) => {
+    for (var month = 1; month <= 12; month++)
+      month: [
+        for (final MapEntry(:key, :value)
+            in getExpensesByMonth(month, year).fold(<int, double>{}, (
+              totals,
+              e,
+            ) {
+              totals[e.color] = (totals[e.color] ?? 0) + e.amount;
+              return totals;
+            }).entries)
+          (color: key, amount: value),
+      ],
+  };
 
-    for (int month = 1; month <= 12; month++) {
-      final monthlyExpenses = getExpensesByMonth(month, year);
-
-      // Group by color
-      final Map<int, double> colorTotals = {};
-      for (var expense in monthlyExpenses) {
-        final color = expense.color;
-        colorTotals[color] = (colorTotals[color] ?? 0) + expense.amount;
-      }
-
-      // Convert to list of segments
-      segments[month] = colorTotals.entries
-          .map((entry) => {'color': entry.key, 'amount': entry.value})
-          .toList();
-    }
-    return segments;
-  }
-
-  // Get data for the chart (last 6 months or current year)
-  Map<int, double> getMonthlyTotals(int year) {
-    Map<int, double> totals = {};
-    for (int i = 1; i <= 12; i++) {
-      totals[i] = getTotalForMonth(i, year);
-    }
-    return totals;
-  }
+  /// Spending total of each month (1-12) of [year].
+  Map<int, double> getMonthlyTotals(int year) => {
+    for (var month = 1; month <= 12; month++)
+      month: getTotalForMonth(month, year),
+  };
 }
 
 /// Case- and dotted/dotless-i-insensitive match on category name or amount.

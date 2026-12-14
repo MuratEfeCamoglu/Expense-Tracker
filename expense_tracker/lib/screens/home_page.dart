@@ -112,21 +112,13 @@ class _HomePageState extends State<HomePage> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          GestureDetector(
-                            onTap: () {
-                              final prevMonth = DateTime(
+                          IconButton(
+                            tooltip: 'Önceki ay',
+                            icon: const Icon(Icons.chevron_left),
+                            onPressed: () => provider.updateSelectedMonth(
+                              DateTime(
                                 selectedDate.year,
                                 selectedDate.month - 1,
-                              );
-                              provider.updateSelectedMonth(prevMonth);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Icon(
-                                Icons.chevron_left,
-                                semanticLabel: 'Önceki ay',
-                                size: 24,
-                                color: Theme.of(context).iconTheme.color,
                               ),
                             ),
                           ),
@@ -158,21 +150,13 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ),
                           ),
-                          GestureDetector(
-                            onTap: () {
-                              final nextMonth = DateTime(
+                          IconButton(
+                            tooltip: 'Sonraki ay',
+                            icon: const Icon(Icons.chevron_right),
+                            onPressed: () => provider.updateSelectedMonth(
+                              DateTime(
                                 selectedDate.year,
                                 selectedDate.month + 1,
-                              );
-                              provider.updateSelectedMonth(nextMonth);
-                            },
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Icon(
-                                Icons.chevron_right,
-                                semanticLabel: 'Sonraki ay',
-                                size: 24,
-                                color: Theme.of(context).iconTheme.color,
                               ),
                             ),
                           ),

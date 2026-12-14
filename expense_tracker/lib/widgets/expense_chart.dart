@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../utils/format.dart';
 
 class ExpenseChart extends StatelessWidget {
-  final Map<int, List<Map<String, dynamic>>> monthlySegments;
+  final Map<int, List<({int color, double amount})>> monthlySegments;
   final Function(int month)? onMonthProfileTap;
   final int? selectedMonth;
 
@@ -24,10 +24,7 @@ class ExpenseChart extends StatelessWidget {
     // Find max value for Y-axis normalization
     double maxY = 0;
     monthlySegments.forEach((month, segments) {
-      double total = segments.fold(
-        0,
-        (sum, item) => sum + (item['amount'] as double),
-      );
+      double total = segments.fold(0, (sum, item) => sum + item.amount);
       if (total > maxY) maxY = total;
     });
     if (maxY == 0) maxY = 100;
@@ -115,13 +112,9 @@ class ExpenseChart extends StatelessWidget {
             List<BarChartRodStackItem> stackItems = [];
             double currentY = 0;
 
-            for (var segment in segments) {
-              final amount = segment['amount'] as double;
-              final colorValue = segment['color'] as int;
-              final color = Color(colorValue);
-
+            for (final (:color, :amount) in segments) {
               stackItems.add(
-                BarChartRodStackItem(currentY, currentY + amount, color),
+                BarChartRodStackItem(currentY, currentY + amount, Color(color)),
               );
               currentY += amount;
             }

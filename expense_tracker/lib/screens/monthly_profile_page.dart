@@ -45,7 +45,7 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<ExpenseProvider>(context);
+    final provider = context.watch<ExpenseProvider>();
     final expenses = provider.getExpensesByMonth(widget.month, widget.year);
     final monthDate = DateTime(widget.year, widget.month);
     final prevDate = DateTime(widget.year, widget.month - 1);
@@ -54,68 +54,34 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
     );
     final prevTotal = prevByCategory.values.fold(0.0, (a, b) => a + b);
 
-    // Group expenses by category (name + color) for the chart and list
-    final Map<String, Map<String, dynamic>> categoryGroups = {};
-    double totalMonthAmount = 0;
-
-    for (var expense in expenses) {
-      final key = '${expense.category}_${expense.color}';
-      if (!categoryGroups.containsKey(key)) {
-        categoryGroups[key] = {
-          'name': expense.category,
-          'color': expense.color,
-          'amount': 0.0,
-          'expenses': <Expense>[],
-        };
-      }
-      categoryGroups[key]!['amount'] += expense.amount;
-      (categoryGroups[key]!['expenses'] as List<Expense>).add(expense);
-      totalMonthAmount += expense.amount;
+    // Group expenses by category (name + color) for the chart and list.
+    final groups = <(String, int), _CategoryGroup>{};
+    for (final e in expenses) {
+      groups
+          .putIfAbsent((
+            e.category,
+            e.color,
+          ), () => _CategoryGroup(e.category, e.color))
+          .expenses
+          .add(e);
     }
+    final totalMonthAmount = expenses.fold(0.0, (sum, e) => sum + e.amount);
 
     // Same category can appear under several colors; compare by name.
     final categoryTotals = totalsByCategory(expenses);
 
-    // Convert to list for sorting
-    List<Map<String, dynamic>> categoryList = categoryGroups.values.toList();
-
-    // Sorting Logic
-    categoryList.sort((a, b) {
-      switch (_currentSort) {
-        case SortOption.dateNewest:
-          // Sort functionality for categories based on latest expense date?
-          // Or just standard list sorting?
-          // The prompt says "Tarihe göre sırala" (Sort by Date).
-          // For a category list, this is ambiguous. I'll stick to sorting the LIST of categories.
-          // Wait, sorting by DATE for CATEGORIES usually means "Latest Activity".
-          final lastDateA = (a['expenses'] as List<Expense>)
-              .map((e) => e.date)
-              .reduce((v, e) => v.isAfter(e) ? v : e);
-          final lastDateB = (b['expenses'] as List<Expense>)
-              .map((e) => e.date)
-              .reduce((v, e) => v.isAfter(e) ? v : e);
-          return lastDateB.compareTo(lastDateA);
-        case SortOption.dateOldest:
-          final lastDateA = (a['expenses'] as List<Expense>)
-              .map((e) => e.date)
-              .reduce((v, e) => v.isAfter(e) ? v : e);
-          final lastDateB = (b['expenses'] as List<Expense>)
-              .map((e) => e.date)
-              .reduce((v, e) => v.isAfter(e) ? v : e);
-          return lastDateA.compareTo(lastDateB);
-
-        case SortOption.color:
-          return (a['color'] as int).compareTo(b['color'] as int);
-        case SortOption.nameAZ:
-          return (a['name'] as String).compareTo(b['name'] as String);
-        case SortOption.nameZA:
-          return (b['name'] as String).compareTo(a['name'] as String);
-        case SortOption.amountHigh:
-          return (b['amount'] as double).compareTo(a['amount'] as double);
-        case SortOption.amountLow:
-          return (a['amount'] as double).compareTo(b['amount'] as double);
-      }
-    });
+    final categoryList = groups.values.toList()
+      ..sort(
+        (a, b) => switch (_currentSort) {
+          SortOption.dateNewest => b.lastDate.compareTo(a.lastDate),
+          SortOption.dateOldest => a.lastDate.compareTo(b.lastDate),
+          SortOption.color => a.color.compareTo(b.color),
+          SortOption.nameAZ => a.name.compareTo(b.name),
+          SortOption.nameZA => b.name.compareTo(a.name),
+          SortOption.amountHigh => b.amount.compareTo(a.amount),
+          SortOption.amountLow => a.amount.compareTo(b.amount),
+        },
+      );
 
     return Scaffold(
       appBar: AppBar(title: Text(DateFormat('MMMM yyyy').format(monthDate))),
@@ -183,10 +149,10 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                         sectionsSpace: 2,
                         centerSpaceRadius: 56,
                         sections: categoryList.map((data) {
-                          final amount = data['amount'] as double;
+                          final amount = data.amount;
                           final percentage = (amount / totalMonthAmount) * 100;
                           return PieChartSectionData(
-                            color: Color(data['color']),
+                            color: Color(data.color),
                             value: amount,
                             title:
                                 '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
@@ -197,7 +163,7 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
-                            badgeWidget: _Badge(data['name'], percentage),
+                            badgeWidget: _Badge(data.name, percentage),
                             badgePositionPercentageOffset: 1.25,
                           );
                         }).toList(),
@@ -284,17 +250,16 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
               itemCount: categoryList.length,
               itemBuilder: (context, index) {
                 final data = categoryList[index];
-                final percentage =
-                    ((data['amount'] as double) / totalMonthAmount) * 100;
+                final percentage = (data.amount / totalMonthAmount) * 100;
                 return ListTile(
                   leading: CategoryTile(
-                    category: data['name'] as String,
-                    color: data['color'] as int,
+                    category: data.name,
+                    color: data.color,
                     size: 36,
                   ),
-                  title: Text(data['name']),
+                  title: Text(data.name),
                   subtitle: Text(
-                    '${(data['expenses'] as List).length} harcama · '
+                    '${data.expenses.length} harcama · '
                     '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
                   ),
                   trailing: Column(
@@ -302,12 +267,12 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        formatMoney(data['amount'] as double),
+                        formatMoney(data.amount),
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      if (prevByCategory[data['name']] case final prev?)
+                      if (prevByCategory[data.name] case final prev?)
                         ChangeText(
-                          current: categoryTotals[data['name']]!,
+                          current: categoryTotals[data.name]!,
                           previous: prev,
                           fontSize: 11,
                         )
@@ -376,4 +341,18 @@ class _Badge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Expenses of one category name and color within the month.
+class _CategoryGroup {
+  final String name;
+  final int color;
+  final expenses = <Expense>[];
+
+  _CategoryGroup(this.name, this.color);
+
+  double get amount => expenses.fold(0, (sum, e) => sum + e.amount);
+
+  DateTime get lastDate =>
+      expenses.map((e) => e.date).reduce((a, b) => a.isAfter(b) ? a : b);
 }

@@ -29,6 +29,10 @@ class AddExpensePage extends StatefulWidget {
 }
 
 /// Light, base and dark shade of every Material hue, plus neutrals.
+const _tileShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(12)),
+);
+
 final _palette = [
   for (final c in Colors.primaries) ...[c.shade300, c, c.shade800],
   Colors.grey,
@@ -194,7 +198,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
     final amount = (original * rate * 100).roundToDouble() / 100;
 
     try {
-      final provider = Provider.of<ExpenseProvider>(context, listen: false);
+      final provider = context.read<ExpenseProvider>();
       if (foreign) await provider.setRate(_currency, rate);
       final receipt = _pickedReceipt != null
           ? await Receipts.save(_pickedReceipt!)
@@ -425,52 +429,29 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 ),
                 const SizedBox(height: 20),
 
-                // Color Picker Row
-                GestureDetector(
+                ListTile(
                   onTap: _pickColor,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
+                  tileColor: Theme.of(context).cardColor,
+                  shape: _tileShape,
+                  title: const Text('Kategori rengi'),
+                  trailing: Container(
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        const Text('Kategori rengi'),
-                        const Spacer(),
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: _selectedColor,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.grey),
-                          ),
-                        ),
-                      ],
+                      color: _selectedColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.grey),
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Date
-                GestureDetector(
+                ListTile(
                   onTap: _pickDate,
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.calendar_today),
-                        const SizedBox(width: 10),
-                        Text(
-                          DateFormat('d MMMM y, EEEE').format(_selectedDate),
-                        ),
-                      ],
-                    ),
+                  tileColor: Theme.of(context).cardColor,
+                  shape: _tileShape,
+                  leading: const Icon(Icons.calendar_today),
+                  title: Text(
+                    DateFormat('d MMMM y, EEEE').format(_selectedDate),
                   ),
                 ),
                 const SizedBox(height: 20),
