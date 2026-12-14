@@ -5,6 +5,7 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../models/expense.dart';
 import '../providers/expense_provider.dart';
+import '../services/receipt_scanner.dart';
 import '../services/receipts.dart';
 import '../utils/format.dart';
 import '../widgets/receipt_view.dart';
@@ -42,6 +43,9 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   /// Newly picked photo, copied into the receipts folder on save.
   String? _pickedReceipt;
+
+  /// True while the picked photo is read for its total.
+  bool _scanning = false;
 
   @override
   void dispose() {
@@ -112,8 +116,32 @@ class _AddExpensePageState extends State<AddExpensePage> {
         maxHeight: 1600,
         imageQuality: 80,
       );
-      if (photo != null) setState(() => _pickedReceipt = photo.path);
+      if (photo == null) return;
+      setState(() {
+        _pickedReceipt = photo.path;
+        _scanning = true;
+      });
+      final total = await scanReceiptTotal(photo.path);
+      if (!mounted) return;
+      setState(() => _scanning = false);
+      if (total == null) return;
+      void apply() => setState(() {
+        _currency = 'TRY';
+        _amountController.text = _decimal(total);
+      });
+      // Never overwrite an amount the user already typed without asking.
+      final empty = _amountController.text.trim().isEmpty;
+      if (empty) apply();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Fişteki tutar: ${formatMoney(total)}'),
+          action: empty
+              ? null
+              : SnackBarAction(label: 'Kullan', onPressed: apply),
+        ),
+      );
     } catch (e) {
+      if (mounted) setState(() => _scanning = false);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -440,6 +468,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
                 _ReceiptField(
                   stored: _receipt,
                   picked: _pickedReceipt,
+                  scanning: _scanning,
                   onPick: _pickReceipt,
                   onRemove: () => setState(() {
                     _receipt = null;
@@ -489,12 +518,14 @@ class _AddExpensePageState extends State<AddExpensePage> {
 class _ReceiptField extends StatelessWidget {
   final String? stored;
   final String? picked;
+  final bool scanning;
   final void Function(ImageSource) onPick;
   final VoidCallback onRemove;
 
   const _ReceiptField({
     required this.stored,
     required this.picked,
+    required this.scanning,
     required this.onPick,
     required this.onRemove,
   });
@@ -518,7 +549,15 @@ class _ReceiptField extends StatelessWidget {
               child: Icon(Icons.receipt_long),
             ),
           const SizedBox(width: 12),
-          Expanded(child: Text(hasPhoto ? 'Fiş eklendi' : 'Fiş fotoğrafı')),
+          Expanded(
+            child: Text(
+              scanning
+                  ? 'Fiş okunuyor…'
+                  : hasPhoto
+                  ? 'Fiş eklendi'
+                  : 'Fiş fotoğrafı',
+            ),
+          ),
           IconButton(
             tooltip: 'Fotoğraf çek',
             icon: const Icon(Icons.photo_camera_outlined),
