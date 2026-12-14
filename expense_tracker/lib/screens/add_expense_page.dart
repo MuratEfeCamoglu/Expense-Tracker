@@ -28,6 +28,14 @@ class AddExpensePage extends StatefulWidget {
   State<AddExpensePage> createState() => _AddExpensePageState();
 }
 
+/// Light, base and dark shade of every Material hue, plus neutrals.
+final _palette = [
+  for (final c in Colors.primaries) ...[c.shade300, c, c.shade800],
+  Colors.grey,
+  Colors.grey.shade800,
+  Colors.black,
+];
+
 class _AddExpensePageState extends State<AddExpensePage> {
   final _amountController = TextEditingController();
   final _categoryController = TextEditingController();
@@ -260,6 +268,7 @@ class _AddExpensePageState extends State<AddExpensePage> {
         content: SingleChildScrollView(
           child: BlockPicker(
             pickerColor: _selectedColor,
+            availableColors: _palette,
             onColorChanged: (color) {
               setState(() => _selectedColor = color);
               Navigator.of(context).pop();
@@ -593,12 +602,14 @@ class _CategorySuggestions extends StatelessWidget {
       income: income,
     );
     final lower = {for (final k in known.keys) k.toLowerCase()};
-    // Popular subscriptions follow the user's own categories.
+    // Common categories and popular subscriptions follow the user's own.
     final categories = {
       ...known,
-      if (!income)
-        for (final (name, color) in subscriptionPresets)
-          if (!lower.contains(name.toLowerCase())) name: color,
+      for (final (name, color)
+          in income
+              ? incomePresets
+              : [...categoryPresets, ...subscriptionPresets])
+        if (!lower.contains(name.toLowerCase())) name: color,
     };
     if (categories.isEmpty) return const SizedBox.shrink();
 

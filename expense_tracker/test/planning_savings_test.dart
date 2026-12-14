@@ -137,6 +137,21 @@ void main() {
     // Short keywords only match whole words.
     expect(categoryStyle('Sushi')?.icon, isNot(Icons.water_drop));
     expect(categoryStyle('Xyz'), isNull);
+    // Order matters: these would otherwise hit an earlier, broader rule.
+    expect(categoryStyle('Oyuncak')!.icon, Icons.toys);
+    expect(categoryStyle('Harçlık')!.icon, Icons.savings);
+    expect(categoryStyle('Ev eşyası')!.icon, Icons.weekend);
+    expect(categoryStyle('Pastane')!.icon, Icons.bakery_dining);
+  });
+
+  test('every preset category gets an icon', () {
+    for (final (name, _) in [
+      ...categoryPresets,
+      ...incomePresets,
+      ...subscriptionPresets,
+    ]) {
+      expect(categoryStyle(name), isNotNull, reason: name);
+    }
   });
 
   test('upperTr keeps the Turkish dotted capital I', () {
