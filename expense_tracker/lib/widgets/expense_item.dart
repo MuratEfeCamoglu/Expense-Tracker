@@ -262,8 +262,6 @@ Future<void> deleteWithUndo(BuildContext context, Expense expense) async {
 void openEditPage(BuildContext context, Expense expense) {
   Navigator.push(
     context,
-    MaterialPageRoute(
-      builder: (context) => AddExpensePage(expenseToEdit: expense),
-    ),
+    addEntryRoute(AddExpensePage(expenseToEdit: expense)),
   );
 }

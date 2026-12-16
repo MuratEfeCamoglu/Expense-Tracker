@@ -25,7 +25,24 @@ class NotificationService implements AppNotifier {
 
   final _plugin = FlutterLocalNotificationsPlugin();
 
-  Future<void> init() async {
+  Future<bool>? _ready;
+
+  /// Sets the plugin up once; later calls share the same result. False where
+  /// notifications are unavailable (e.g. desktop builds).
+  Future<bool> init() => _ready ??= _init();
+
+  Future<bool> _init() async {
+    try {
+      await _setUp();
+      return true;
+    } catch (e) {
+      debugPrint('Notifications unavailable: $e');
+      return false;
+    }
+  }
+
+  Future<void> _setUp() async {
+    // Parses the whole time zone database: kept off the launch path.
     tz_data.initializeTimeZones();
     try {
       final zone = await FlutterTimezone.getLocalTimezone();
@@ -49,6 +66,7 @@ class NotificationService implements AppNotifier {
 
   @override
   Future<bool> requestPermission() async {
+    if (!await init()) return false;
     final android = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
@@ -69,15 +87,19 @@ class NotificationService implements AppNotifier {
   }
 
   @override
-  Future<void> show(int id, String title, String body) => _plugin.show(
-    id: id,
-    title: title,
-    body: body,
-    notificationDetails: _details,
-  );
+  Future<void> show(int id, String title, String body) async {
+    if (!await init()) return;
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: _details,
+    );
+  }
 
   @override
   Future<void> scheduleDailyReminder(TimeOfDay time) async {
+    if (!await init()) return;
     final now = tz.TZDateTime.now(tz.local);
     var next = tz.TZDateTime(
       tz.local,
@@ -101,5 +123,7 @@ class NotificationService implements AppNotifier {
   }
 
   @override
-  Future<void> cancelDailyReminder() => _plugin.cancel(id: _reminderId);
+  Future<void> cancelDailyReminder() async {
+    if (await init()) await _plugin.cancel(id: _reminderId);
+  }
 }

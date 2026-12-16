@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animations/animations.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,14 +21,7 @@ Future<void> main() async {
   Intl.defaultLocale = 'tr_TR';
   await initializeDateFormatting('tr_TR');
   WidgetsFlutterBinding.ensureInitialized();
-  NotificationService? notifier = NotificationService();
-  try {
-    await notifier.init();
-  } catch (e) {
-    // e.g. desktop builds without a notification backend.
-    debugPrint('Notifications unavailable: $e');
-    notifier = null;
-  }
+  final notifier = NotificationService();
   // Read before the first frame so a locked app never shows its data.
   final prefs = await SharedPreferences.getInstance();
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -40,6 +35,8 @@ Future<void> main() async {
       pruneReceipts: true,
     ),
   );
+  // After the first frame is queued; uses of the notifier wait for it.
+  unawaited(notifier.init());
   try {
     await setUpShortcuts(navigatorKey);
   } catch (e) {

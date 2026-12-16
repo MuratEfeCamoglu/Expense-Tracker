@@ -31,29 +31,23 @@ class AddExpensePage extends StatefulWidget {
   State<AddExpensePage> createState() => _AddExpensePageState();
 }
 
-/// Quick rise-and-fade route for the add page. The keyboard opens only once
-/// it settles: opening both at once made every frame relayout the page.
+/// Slides the add page up from the bottom. A pure translation is composited
+/// as is; a fade would redraw the whole page into an offscreen layer every
+/// frame. The keyboard opens only once the slide settles.
 Route<void> addEntryRoute(Widget page) => PageRouteBuilder(
-  transitionDuration: const Duration(milliseconds: 280),
-  reverseTransitionDuration: const Duration(milliseconds: 200),
+  transitionDuration: const Duration(milliseconds: 300),
+  reverseTransitionDuration: const Duration(milliseconds: 220),
   pageBuilder: (_, _, _) => page,
-  transitionsBuilder: (context, animation, _, child) {
-    final curved = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween(
-          begin: const Offset(0, 0.06),
-          end: Offset.zero,
-        ).animate(curved),
-        child: child,
+  transitionsBuilder: (context, animation, _, child) => SlideTransition(
+    position: Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
+      CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
       ),
-    );
-  },
+    ),
+    child: child,
+  ),
 );
 
 /// Category colours offered in the picker: the app's harmonised palette.
@@ -80,8 +74,28 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   final _amountFocus = FocusNode();
 
-  /// Shows every category suggestion instead of the first row or two.
+  /// Shows every category suggestion instead of the first two rows.
   bool _allCategories = false;
+
+  final _suggestionCache = <bool, List<MapEntry<String, int>>>{};
+
+  /// The user's own categories, then common presets; built once per type
+  /// instead of scanning every entry on each keystroke.
+  List<MapEntry<String, int>> _suggestions(bool income) =>
+      _suggestionCache.putIfAbsent(income, () {
+        final known = context.read<ExpenseProvider>().knownCategories(
+          income: income,
+        );
+        final lower = {for (final k in known.keys) k.toLowerCase()};
+        return {
+          ...known,
+          for (final (name, color)
+              in income
+                  ? incomePresets
+                  : [...categoryPresets, ...subscriptionPresets])
+            if (!lower.contains(name.toLowerCase())) name: color,
+        }.entries.toList();
+      });
 
   @override
   void dispose() {
@@ -159,15 +173,6 @@ class _AddExpensePageState extends State<AddExpensePage> {
         if (rate != null) _rateController.text = _decimal(rate, digits: 4);
       }
     });
-  }
-
-  /// The entered amount in ₺, or null while amount or rate is missing.
-  double? get _amountInTry {
-    final amount = parseAmount(_amountController.text);
-    if (amount == null) return null;
-    if (_currency == 'TRY') return amount;
-    final rate = parseAmount(_rateController.text);
-    return rate == null ? null : amount * rate;
   }
 
   Future<void> _pickReceipt(ImageSource source) async {
@@ -341,11 +346,10 @@ class _AddExpensePageState extends State<AddExpensePage> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurface.withValues(alpha: 0.55);
     final editing = widget.expenseToEdit != null;
-    final accent = _isIncome
-        ? incomeColor(context)
-        : theme.colorScheme.onSurface;
 
     return Scaffold(
+      // The keyboard never resizes the form; only the save bar follows it.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Kapat',
@@ -376,114 +380,84 @@ class _AddExpensePageState extends State<AddExpensePage> {
             selected: {_isIncome},
             onSelectionChanged: (v) => setState(() => _isIncome = v.single),
           ),
-          const SizedBox(height: 28),
-
-          // Amount: large, centred, borderless.
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              PopupMenuButton<String>(
-                tooltip: 'Para birimi',
-                initialValue: _currency,
-                onSelected: _setCurrency,
-                itemBuilder: (_) => [
-                  for (final MapEntry(key: code, value: symbol)
-                      in currencySymbols.entries)
-                    PopupMenuItem(value: code, child: Text('$symbol  $code')),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    currencySymbols[_currency]!,
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w500,
-                      color: muted,
-                    ),
-                  ),
-                ),
+          const SizedBox(height: 24),
+          Center(
+            child: _CurrencyPill(currency: _currency, onSelected: _setCurrency),
+          ),
+          const SizedBox(height: 4),
+          // Plain full-width field: no intrinsic sizing pass on each frame,
+          // and typing rebuilds only the field itself.
+          TextField(
+            controller: _amountController,
+            focusNode: _amountFocus,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 44,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
+              color: _isIncome
+                  ? incomeColor(context)
+                  : theme.colorScheme.onSurface,
+              fontFeatures: tabularFigures,
+            ),
+            decoration: InputDecoration(
+              hintText: '0,00',
+              hintStyle: TextStyle(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
               ),
-              IntrinsicWidth(
-                child: TextField(
-                  controller: _amountController,
-                  focusNode: _amountFocus,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  textAlign: TextAlign.center,
-                  onChanged: (_) => setState(() {}),
-                  style: TextStyle(
-                    fontSize: 44,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1,
-                    color: accent,
-                    fontFeatures: tabularFigures,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: '0,00',
-                    hintStyle: TextStyle(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
-                    ),
-                    filled: false,
-                    border: InputBorder.none,
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-            ],
+              filled: false,
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
           ),
           if (_currency != 'TRY') ...[
             const SizedBox(height: 16),
-            TextField(
-              controller: _rateController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                labelText: '1 ${currencySymbols[_currency]} = ? ₺',
-                prefixIcon: const Icon(Icons.currency_exchange_rounded),
-                helperText: switch (_amountInTry) {
-                  final v? => 'Kaydedilecek: ${formatMoney(v)}',
-                  null => 'Toplamlar ₺ üzerinden tutulur',
-                },
-              ),
+            _RateField(
+              amount: _amountController,
+              rate: _rateController,
+              currency: _currency,
             ),
           ],
           const SizedBox(height: 28),
 
-          _Label('Kategori'),
+          const _Label('Kategori'),
           TextField(
             controller: _categoryController,
             textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: _isIncome ? 'ör. Maaş' : 'ör. Market',
               prefixIcon: Padding(
                 padding: const EdgeInsets.all(8),
-                child: CategoryTile(
-                  category: _categoryController.text,
-                  color: _selectedColor.toARGB32(),
-                  size: 32,
+                child: ValueListenableBuilder(
+                  valueListenable: _categoryController,
+                  builder: (_, value, _) => CategoryTile(
+                    category: value.text,
+                    color: _selectedColor.toARGB32(),
+                    size: 32,
+                  ),
                 ),
               ),
             ),
           ),
-          _CategorySuggestions(
-            income: _isIncome,
-            selected: _categoryController.text.trim(),
-            expanded: _allCategories,
-            onToggle: () => setState(() => _allCategories = !_allCategories),
-            onSelected: (name, color) => setState(() {
-              HapticFeedback.selectionClick();
-              _categoryController.text = name;
-              _selectedColor = Color(color);
-            }),
+          ValueListenableBuilder(
+            valueListenable: _categoryController,
+            builder: (_, value, _) => _CategorySuggestions(
+              entries: _suggestions(_isIncome),
+              selected: value.text.trim().toLowerCase(),
+              expanded: _allCategories,
+              onToggle: () => setState(() => _allCategories = !_allCategories),
+              onSelected: (name, color) {
+                HapticFeedback.selectionClick();
+                setState(() => _selectedColor = Color(color));
+                _categoryController.text = name;
+              },
+            ),
           ),
           const SizedBox(height: 24),
 
-          _Label('Ayrıntılar'),
+          const _Label('Ayrıntılar'),
           DecoratedBox(
             decoration: cardDecoration(context),
             // Rows draw their ripples on this, inside the card's corners.
@@ -542,28 +516,116 @@ class _AddExpensePageState extends State<AddExpensePage> {
           ),
         ],
       ),
-      // Always reachable, riding above the keyboard.
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+      bottomNavigationBar: _SaveBar(onPressed: _saveExpense),
+    );
+  }
+}
+
+/// Small "₺ TRY" button above the amount that switches currency.
+class _CurrencyPill extends StatelessWidget {
+  final String currency;
+  final ValueChanged<String> onSelected;
+
+  const _CurrencyPill({required this.currency, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PopupMenuButton<String>(
+      tooltip: 'Para birimi',
+      initialValue: currency,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final MapEntry(key: code, value: symbol)
+            in currencySymbols.entries)
+          PopupMenuItem(value: code, child: Text('$symbol  $code')),
+      ],
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        decoration: BoxDecoration(
+          color: scheme.onSurface.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${currencySymbols[currency]} $currency',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            const Icon(Icons.expand_more_rounded, size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Exchange rate field; its hint follows amount and rate as they are typed
+/// without rebuilding the rest of the form.
+class _RateField extends StatelessWidget {
+  final TextEditingController amount;
+  final TextEditingController rate;
+  final String currency;
+
+  const _RateField({
+    required this.amount,
+    required this.rate,
+    required this.currency,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([amount, rate]),
+      builder: (context, _) {
+        final a = parseAmount(amount.text);
+        final r = parseAmount(rate.text);
+        return TextField(
+          controller: rate,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: InputDecoration(
+            labelText: '1 ${currencySymbols[currency]} = ? ₺',
+            prefixIcon: const Icon(Icons.currency_exchange_rounded),
+            helperText: a != null && r != null
+                ? 'Kaydedilecek: ${formatMoney(a * r)}'
+                : 'Toplamlar ₺ üzerinden tutulur',
           ),
-          child: SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: _saveExpense,
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary,
-                foregroundColor: theme.colorScheme.onPrimary,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
+        );
+      },
+    );
+  }
+}
+
+/// Save button pinned to the bottom, riding above the keyboard. Its own
+/// widget so the keyboard animation rebuilds only this bar, not the form.
+class _SaveBar extends StatelessWidget {
+  final VoidCallback onPressed;
+  const _SaveBar({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: SizedBox(
+          height: 52,
+          child: FilledButton(
+            onPressed: onPressed,
+            style: FilledButton.styleFrom(
+              backgroundColor: scheme.primary,
+              foregroundColor: scheme.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
-              child: const Text(
-                'Kaydet',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-              ),
+            ),
+            child: const Text(
+              'Kaydet',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -674,46 +736,33 @@ class _ReceiptField extends StatelessWidget {
   }
 }
 
-/// Previously used categories, then common presets, as a grid of icon
-/// tiles; tapping one fills in its name and color.
+/// Category suggestions as a grid of icon tiles; tapping one fills in its
+/// name and color.
 class _CategorySuggestions extends StatelessWidget {
-  final void Function(String name, int color) onSelected;
-  final bool income;
+  final List<MapEntry<String, int>> entries;
+
+  /// Lower-cased name currently in the category field.
   final String selected;
   final bool expanded;
   final VoidCallback onToggle;
+  final void Function(String name, int color) onSelected;
 
   /// Tiles shown before "Tümü": two rows of four.
   static const _collapsed = 8;
 
   const _CategorySuggestions({
-    required this.onSelected,
-    required this.income,
+    required this.entries,
     required this.selected,
     required this.expanded,
     required this.onToggle,
+    required this.onSelected,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Read, not watch: the list need not follow live data while typing.
-    final known = context.read<ExpenseProvider>().knownCategories(
-      income: income,
-    );
-    final lower = {for (final k in known.keys) k.toLowerCase()};
-    // Common categories and popular subscriptions follow the user's own.
-    final all = {
-      ...known,
-      for (final (name, color)
-          in income
-              ? incomePresets
-              : [...categoryPresets, ...subscriptionPresets])
-        if (!lower.contains(name.toLowerCase())) name: color,
-    }.entries.toList();
-    if (all.isEmpty) return const SizedBox.shrink();
-    final shown = expanded ? all : all.take(_collapsed).toList();
+    if (entries.isEmpty) return const SizedBox.shrink();
+    final shown = expanded ? entries : entries.take(_collapsed);
     final accent = Theme.of(context).colorScheme.secondary;
-    final selectedKey = selected.toLowerCase();
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -723,6 +772,7 @@ class _CategorySuggestions extends StatelessWidget {
             crossAxisCount: 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
             childAspectRatio: 0.95,
@@ -731,16 +781,16 @@ class _CategorySuggestions extends StatelessWidget {
                 _CategoryChoice(
                   name: entry.key,
                   color: entry.value,
-                  selected: entry.key.toLowerCase() == selectedKey,
+                  selected: entry.key.toLowerCase() == selected,
                   accent: accent,
                   onTap: () => onSelected(entry.key, entry.value),
                 ),
             ],
           ),
-          if (all.length > _collapsed)
+          if (entries.length > _collapsed)
             TextButton(
               onPressed: onToggle,
-              child: Text(expanded ? 'Daha az' : 'Tümü (${all.length})'),
+              child: Text(expanded ? 'Daha az' : 'Tümü (${entries.length})'),
             ),
         ],
       ),

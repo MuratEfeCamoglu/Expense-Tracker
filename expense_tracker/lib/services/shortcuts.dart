@@ -7,9 +7,7 @@ Future<void> setUpShortcuts(GlobalKey<NavigatorState> navigator) async {
   const actions = QuickActions();
   await actions.initialize((type) {
     navigator.currentState?.push(
-      MaterialPageRoute(
-        builder: (_) => AddExpensePage(initialIsIncome: type == 'add_income'),
-      ),
+      addEntryRoute(AddExpensePage(initialIsIncome: type == 'add_income')),
     );
   });
   await actions.setShortcutItems(const [

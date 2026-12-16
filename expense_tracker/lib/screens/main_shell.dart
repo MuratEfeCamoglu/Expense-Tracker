@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -270,66 +268,63 @@ class _FloatingTabBar extends StatelessWidget {
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(_barHeight / 2),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: Container(
-                height: _barHeight,
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: (dark ? const Color(0xFF1E1E21) : Colors.white)
-                      .withValues(alpha: dark ? 0.78 : 0.82),
-                  borderRadius: BorderRadius.circular(_barHeight / 2),
-                  border: Border.all(
-                    color: (dark ? Colors.white : Colors.black).withValues(
-                      alpha: 0.08,
-                    ),
-                    width: 0.5,
-                  ),
+          // Solid, not a backdrop blur: re-blurring the page behind the bar
+          // every frame was a large GPU cost while scrolling.
+          child: Container(
+            height: _barHeight,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: (dark ? const Color(0xFF1E1E21) : Colors.white).withValues(
+                alpha: 0.97,
+              ),
+              borderRadius: BorderRadius.circular(_barHeight / 2),
+              border: Border.all(
+                color: (dark ? Colors.white : Colors.black).withValues(
+                  alpha: 0.08,
                 ),
-                child: Stack(
-                  children: [
-                    // Pill sliding under the selected tab.
-                    AnimatedAlign(
-                      alignment: Alignment(-1 + 2 * _slot(index) / slots, 0),
-                      duration: still
-                          ? Duration.zero
-                          : const Duration(milliseconds: 420),
-                      curve: Curves.easeOutBack,
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / (slots + 1),
-                        heightFactor: 1,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: dark ? 0.2 : 0.1),
-                            borderRadius: BorderRadius.circular(
-                              (_barHeight - 12) / 2,
-                            ),
-                          ),
+                width: 0.5,
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Pill sliding under the selected tab.
+                AnimatedAlign(
+                  alignment: Alignment(-1 + 2 * _slot(index) / slots, 0),
+                  duration: still
+                      ? Duration.zero
+                      : const Duration(milliseconds: 420),
+                  curve: Curves.easeOutBack,
+                  child: FractionallySizedBox(
+                    widthFactor: 1 / (slots + 1),
+                    heightFactor: 1,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: dark ? 0.2 : 0.1),
+                        borderRadius: BorderRadius.circular(
+                          (_barHeight - 12) / 2,
                         ),
                       ),
                     ),
-                    Row(
-                      children: [
-                        for (final (i, (icon, selectedIcon, label))
-                            in items.indexed) ...[
-                          if (i == middle)
-                            const Expanded(child: Center(child: _AddButton())),
-                          Expanded(
-                            child: _TabButton(
-                              icon: i == index ? selectedIcon : icon,
-                              label: label,
-                              selected: i == index,
-                              onTap: () => onSelected(i),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (final (i, (icon, selectedIcon, label))
+                        in items.indexed) ...[
+                      if (i == middle)
+                        const Expanded(child: Center(child: _AddButton())),
+                      Expanded(
+                        child: _TabButton(
+                          icon: i == index ? selectedIcon : icon,
+                          label: label,
+                          selected: i == index,
+                          onTap: () => onSelected(i),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
-              ),
+              ],
             ),
           ),
         ),

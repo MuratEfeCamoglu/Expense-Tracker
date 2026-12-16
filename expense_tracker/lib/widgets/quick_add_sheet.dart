@@ -106,10 +106,6 @@ class _QuickAddSheet extends StatelessWidget {
   void _open(BuildContext context, {required bool income}) {
     final navigator = Navigator.of(context);
     navigator.pop();
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) => AddExpensePage(initialIsIncome: income),
-      ),
-    );
+    navigator.push(addEntryRoute(AddExpensePage(initialIsIncome: income)));
   }
 }
