@@ -33,13 +33,14 @@ const _dpr = 2.75;
 // Screenshots are saved at half resolution to keep the repo small.
 const _outputScale = 0.5;
 
+// Colors from the app's own palette (sky, sage, coral, violet, rose, teal).
 const _categories = {
-  'Kira': (0xFF2196F3, 18000.0, 18000.0, 1),
-  'Market': (0xFF4CAF50, 600.0, 2400.0, 4),
-  'Yeme-İçme': (0xFFFF9800, 250.0, 1200.0, 4),
-  'Ulaşım': (0xFF9C27B0, 150.0, 900.0, 3),
-  'Eğlence': (0xFFF44336, 200.0, 1600.0, 2),
-  'Faturalar': (0xFF009688, 1200.0, 2800.0, 1),
+  'Kira': (0xFF4A90C9, 18000.0, 18000.0, 1),
+  'Market': (0xFF5FA777, 600.0, 2400.0, 4),
+  'Yeme-İçme': (0xFFE07A5F, 250.0, 1200.0, 4),
+  'Ulaşım': (0xFF8B6BD1, 150.0, 900.0, 3),
+  'Eğlence': (0xFFD9668A, 200.0, 1600.0, 2),
+  'Faturalar': (0xFF3E9C9C, 1200.0, 2800.0, 1),
 };
 
 Future<void> _seedDemoData() async {
@@ -55,7 +56,7 @@ Future<void> _seedDemoData() async {
         category: 'Maaş',
         amount: 45000,
         date: DateTime(now.year, month, 1),
-        color: 0xFF4CAF50,
+        color: 0xFF5FA777,
         isIncome: true,
       ),
     );
@@ -154,13 +155,16 @@ void main() {
   testWidgets('monthly profile', (tester) async {
     await _pumpApp(tester);
     final label = DateFormat('MMM', 'tr_TR').format(DateTime.now());
-    await tester.tap(find.text(label));
+    // The yearly chart sits below the budgets; bring it above the tab bar.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
     await _capture(tester, 'monthly_profile');
   });
 
   testWidgets('add expense', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.bySemanticsLabel('Kayıt ekle'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '42,50');
     await tester.enterText(find.byType(TextField).at(1), 'Market');
@@ -170,7 +174,7 @@ void main() {
 
   testWidgets('search', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byTooltip('Ara'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'market');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -179,7 +183,7 @@ void main() {
 
   testWidgets('search filters', (tester) async {
     await _pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byTooltip('Ara'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
