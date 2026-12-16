@@ -71,14 +71,23 @@ ThemeData buildTheme(Brightness brightness) {
         ).copyWith(
           primary: ink,
           onPrimary: onInk,
-          secondary: dark ? const Color(0xFF0A84FF) : const Color(0xFF007AFF),
+          // Calm indigo: reads as an accent without fighting category colours.
+          secondary: dark ? const Color(0xFF7D7AFF) : const Color(0xFF5856D6),
           onSecondary: Colors.white,
         ),
     scaffoldBackgroundColor: dark
-        ? const Color(0xFF1C1C1E)
-        : const Color(0xFFF2F2F7),
-    cardColor: dark ? const Color(0xFF2C2C2E) : Colors.white,
+        ? const Color(0xFF121214)
+        : const Color(0xFFF5F5F7),
+    cardColor: dark ? const Color(0xFF1E1E21) : Colors.white,
     useMaterial3: true,
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: dark ? const Color(0xFF1E1E21) : Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide.none,
+      ),
+    ),
     textTheme: GoogleFonts.interTextTheme(base.textTheme),
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,

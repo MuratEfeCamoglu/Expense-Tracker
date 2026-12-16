@@ -138,8 +138,8 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                         Text(
                           formatMoney(totalMonthAmount),
                           style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -147,7 +147,7 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                     PieChart(
                       PieChartData(
                         sectionsSpace: 2,
-                        centerSpaceRadius: 56,
+                        centerSpaceRadius: 64,
                         sections: categoryList.map((data) {
                           final amount = data.amount;
                           final percentage = (amount / totalMonthAmount) * 100;
@@ -156,15 +156,13 @@ class _MonthlyProfilePageState extends State<MonthlyProfilePage> {
                             value: amount,
                             title:
                                 '%${percentage.toStringAsFixed(1).replaceAll('.', ',')}',
-                            radius: 64,
+                            radius: 48,
                             showTitle: percentage >= 5,
                             titleStyle: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                               color: Colors.white,
                             ),
-                            badgeWidget: _Badge(data.name, percentage),
-                            badgePositionPercentageOffset: 1.25,
                           );
                         }).toList(),
                       ),
@@ -315,30 +313,6 @@ class _FilterButton extends StatelessWidget {
       selected: isSelected,
       showCheckmark: false,
       onSelected: (_) => onTap(),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  final String text;
-  final double percentage;
-
-  const _Badge(this.text, this.percentage);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(
-        color: theme.cardColor.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(4),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 2)],
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 10, color: theme.colorScheme.onSurface),
-      ),
     );
   }
 }

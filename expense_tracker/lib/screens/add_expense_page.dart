@@ -9,6 +9,7 @@ import '../providers/expense_provider.dart';
 import '../services/receipt_scanner.dart';
 import '../services/receipts.dart';
 import '../utils/format.dart';
+import '../widgets/app_card.dart';
 import '../widgets/receipt_view.dart';
 import '../widgets/expense_item.dart';
 import '../widgets/motion.dart';
@@ -30,23 +31,39 @@ class AddExpensePage extends StatefulWidget {
   State<AddExpensePage> createState() => _AddExpensePageState();
 }
 
-/// Light, base and dark shade of every Material hue, plus neutrals.
-const _tileShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(Radius.circular(12)),
+/// Quick rise-and-fade route for the add page. The keyboard opens only once
+/// it settles: opening both at once made every frame relayout the page.
+Route<void> addEntryRoute(Widget page) => PageRouteBuilder(
+  transitionDuration: const Duration(milliseconds: 280),
+  reverseTransitionDuration: const Duration(milliseconds: 200),
+  pageBuilder: (_, _, _) => page,
+  transitionsBuilder: (context, animation, _, child) {
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.06),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
+      ),
+    );
+  },
 );
 
-final _palette = [
-  for (final c in Colors.primaries) ...[c.shade300, c, c.shade800],
-  Colors.grey,
-  Colors.grey.shade800,
-  Colors.black,
-];
+/// Category colours offered in the picker: the app's harmonised palette.
+final _palette = [for (final c in categoryPalette) Color(c)];
 
 class _AddExpensePageState extends State<AddExpensePage> {
   final _amountController = TextEditingController();
   final _categoryController = TextEditingController();
   late DateTime _selectedDate; // Late initialization
-  Color _selectedColor = Colors.blue;
+  Color _selectedColor = Color(categoryPalette[2]);
   final _rateController = TextEditingController();
   bool _isIncome = false;
   bool _repeat = false;
@@ -61,8 +78,14 @@ class _AddExpensePageState extends State<AddExpensePage> {
   /// True while the picked photo is read for its total.
   bool _scanning = false;
 
+  final _amountFocus = FocusNode();
+
+  /// Shows every category suggestion instead of the first row or two.
+  bool _allCategories = false;
+
   @override
   void dispose() {
+    _amountFocus.dispose();
     _amountController.dispose();
     _categoryController.dispose();
     _rateController.dispose();
@@ -95,6 +118,31 @@ class _AddExpensePageState extends State<AddExpensePage> {
         );
       }
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.expenseToEdit != null || _focusScheduled) return;
+    _focusScheduled = true;
+    final animation = ModalRoute.of(context)?.animation;
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _focusAmount());
+    } else {
+      void listener(AnimationStatus status) {
+        if (status != AnimationStatus.completed) return;
+        animation.removeStatusListener(listener);
+        _focusAmount();
+      }
+
+      animation.addStatusListener(listener);
+    }
+  }
+
+  bool _focusScheduled = false;
+
+  void _focusAmount() {
+    if (mounted) _amountFocus.requestFocus();
   }
 
   static String _decimal(double v, {int digits = 2}) {
@@ -290,223 +338,281 @@ class _AddExpensePageState extends State<AddExpensePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.55);
+    final editing = widget.expenseToEdit != null;
+    final accent = _isIncome
+        ? incomeColor(context)
+        : theme.colorScheme.onSurface;
+
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Kapat',
+          icon: const Icon(Icons.close_rounded),
+          onPressed: () => Navigator.maybePop(context),
+        ),
+        centerTitle: true,
         title: Text(
           '${_isIncome ? 'Gelir' : 'Harcama'} '
-          '${widget.expenseToEdit != null ? 'Düzenle' : 'Ekle'}',
+          '${editing ? 'Düzenle' : 'Ekle'}',
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              20,
-              20,
-              20,
-              80,
-            ), // Extra bottom padding
-            child: Column(
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(
-                        value: false,
-                        label: Text('Gider'),
-                        icon: Icon(Icons.arrow_upward),
-                      ),
-                      ButtonSegment(
-                        value: true,
-                        label: Text('Gelir'),
-                        icon: Icon(Icons.arrow_downward),
-                      ),
-                    ],
-                    selected: {_isIncome},
-                    onSelectionChanged: (v) =>
-                        setState(() => _isIncome = v.single),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              shape: const StadiumBorder(),
+            ),
+            segments: const [
+              ButtonSegment(value: false, label: Text('Gider')),
+              ButtonSegment(value: true, label: Text('Gelir')),
+            ],
+            selected: {_isIncome},
+            onSelectionChanged: (v) => setState(() => _isIncome = v.single),
+          ),
+          const SizedBox(height: 28),
+
+          // Amount: large, centred, borderless.
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              PopupMenuButton<String>(
+                tooltip: 'Para birimi',
+                initialValue: _currency,
+                onSelected: _setCurrency,
+                itemBuilder: (_) => [
+                  for (final MapEntry(key: code, value: symbol)
+                      in currencySymbols.entries)
+                    PopupMenuItem(value: code, child: Text('$symbol  $code')),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    currencySymbols[_currency]!,
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w500,
+                      color: muted,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 20),
-
-                // Amount
-                TextField(
+              ),
+              IntrinsicWidth(
+                child: TextField(
                   controller: _amountController,
+                  focusNode: _amountFocus,
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  autofocus: widget.expenseToEdit == null,
+                  textAlign: TextAlign.center,
                   onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    fontSize: 44,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -1,
+                    color: accent,
+                    fontFeatures: tabularFigures,
                   ),
                   decoration: InputDecoration(
                     hintText: '0,00',
-                    prefixIcon: PopupMenuButton<String>(
-                      tooltip: 'Para birimi',
-                      initialValue: _currency,
-                      onSelected: _setCurrency,
-                      itemBuilder: (_) => [
-                        for (final MapEntry(key: code, value: symbol)
-                            in currencySymbols.entries)
-                          PopupMenuItem(
-                            value: code,
-                            child: Text('$symbol  $code'),
-                          ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 16, right: 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              currencySymbols[_currency]!,
-                              style: const TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const Icon(Icons.arrow_drop_down, size: 20),
-                          ],
-                        ),
-                      ),
+                    hintStyle: TextStyle(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
                     ),
-                    prefixIconConstraints: const BoxConstraints(),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    filled: true,
-                    fillColor: Theme.of(context).cardColor,
+                    filled: false,
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
                   ),
                 ),
-                if (_currency != 'TRY') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _rateController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: '1 ${currencySymbols[_currency]} = ? ₺',
-                      prefixIcon: const Icon(Icons.currency_exchange),
-                      helperText: switch (_amountInTry) {
-                        final v? => 'Kaydedilecek: ${formatMoney(v)}',
-                        null => 'Toplamlar ₺ üzerinden tutulur',
-                      },
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+              ),
+            ],
+          ),
+          if (_currency != 'TRY') ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _rateController,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                labelText: '1 ${currencySymbols[_currency]} = ? ₺',
+                prefixIcon: const Icon(Icons.currency_exchange_rounded),
+                helperText: switch (_amountInTry) {
+                  final v? => 'Kaydedilecek: ${formatMoney(v)}',
+                  null => 'Toplamlar ₺ üzerinden tutulur',
+                },
+              ),
+            ),
+          ],
+          const SizedBox(height: 28),
+
+          _Label('Kategori'),
+          TextField(
+            controller: _categoryController,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: _isIncome ? 'ör. Maaş' : 'ör. Market',
+              prefixIcon: Padding(
+                padding: const EdgeInsets.all(8),
+                child: CategoryTile(
+                  category: _categoryController.text,
+                  color: _selectedColor.toARGB32(),
+                  size: 32,
+                ),
+              ),
+            ),
+          ),
+          _CategorySuggestions(
+            income: _isIncome,
+            selected: _categoryController.text.trim(),
+            expanded: _allCategories,
+            onToggle: () => setState(() => _allCategories = !_allCategories),
+            onSelected: (name, color) => setState(() {
+              HapticFeedback.selectionClick();
+              _categoryController.text = name;
+              _selectedColor = Color(color);
+            }),
+          ),
+          const SizedBox(height: 24),
+
+          _Label('Ayrıntılar'),
+          DecoratedBox(
+            decoration: cardDecoration(context),
+            // Rows draw their ripples on this, inside the card's corners.
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: cardRadius,
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  _DetailRow(
+                    icon: Icons.palette_outlined,
+                    title: 'Renk',
+                    onTap: _pickColor,
+                    trailing: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: _selectedColor,
+                        shape: BoxShape.circle,
                       ),
-                      filled: true,
-                      fillColor: Theme.of(context).cardColor,
                     ),
                   ),
+                  const Divider(height: 1, indent: 52),
+                  _DetailRow(
+                    icon: Icons.calendar_today_outlined,
+                    title: DateFormat('d MMMM y, EEEE').format(_selectedDate),
+                    onTap: _pickDate,
+                  ),
+                  const Divider(height: 1, indent: 52),
+                  _ReceiptField(
+                    stored: _receipt,
+                    picked: _pickedReceipt,
+                    scanning: _scanning,
+                    onPick: _pickReceipt,
+                    onRemove: () => setState(() {
+                      _receipt = null;
+                      _pickedReceipt = null;
+                    }),
+                  ),
+                  if (!editing) ...[
+                    const Divider(height: 1, indent: 52),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.repeat_rounded),
+                      title: const Text('Her ay tekrarla'),
+                      subtitle: Text(
+                        'Her ayın ${_selectedDate.day}. günü eklenir',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
+                      value: _repeat,
+                      onChanged: (v) => setState(() => _repeat = v),
+                    ),
+                  ],
                 ],
-                const SizedBox(height: 20),
-
-                // Custom Category Name
-                TextField(
-                  controller: _categoryController,
-                  decoration: InputDecoration(
-                    hintText: _isIncome
-                        ? 'Kategori (ör. Maaş)'
-                        : 'Kategori (ör. Market)',
-                    prefixIcon: const Icon(Icons.category),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    filled: true,
-                    fillColor: Theme.of(context).cardColor,
-                  ),
+              ),
+            ),
+          ),
+        ],
+      ),
+      // Always reachable, riding above the keyboard.
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SizedBox(
+            height: 52,
+            child: FilledButton(
+              onPressed: _saveExpense,
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: theme.colorScheme.onPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                _CategorySuggestions(
-                  income: _isIncome,
-                  onSelected: (name, color) => setState(() {
-                    _categoryController.text = name;
-                    _selectedColor = Color(color);
-                  }),
-                ),
-                const SizedBox(height: 20),
-
-                ListTile(
-                  onTap: _pickColor,
-                  tileColor: Theme.of(context).cardColor,
-                  shape: _tileShape,
-                  title: const Text('Kategori rengi'),
-                  trailing: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: _selectedColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.grey),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                ListTile(
-                  onTap: _pickDate,
-                  tileColor: Theme.of(context).cardColor,
-                  shape: _tileShape,
-                  leading: const Icon(Icons.calendar_today),
-                  title: Text(
-                    DateFormat('d MMMM y, EEEE').format(_selectedDate),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _ReceiptField(
-                  stored: _receipt,
-                  picked: _pickedReceipt,
-                  scanning: _scanning,
-                  onPick: _pickReceipt,
-                  onRemove: () => setState(() {
-                    _receipt = null;
-                    _pickedReceipt = null;
-                  }),
-                ),
-                if (widget.expenseToEdit == null) ...[
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    secondary: const Icon(Icons.repeat),
-                    title: const Text('Her ay tekrarla'),
-                    subtitle: Text(
-                      'Her ayın ${_selectedDate.day}. günü otomatik eklenir',
-                    ),
-                    value: _repeat,
-                    onChanged: (v) => setState(() => _repeat = v),
-                  ),
-                ],
-                const SizedBox(height: 40),
-
-                // Save Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: _saveExpense,
-                    child: const Text(
-                      'Kaydet',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              child: const Text(
+                'Kaydet',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Small muted heading above a form group.
+class _Label extends StatelessWidget {
+  final String text;
+  const _Label(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(left: 4, bottom: 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: mutedColor(context),
+      ),
+    ),
+  );
+}
+
+/// One tappable line of the details card.
+class _DetailRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  const _DetailRow({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    onTap: onTap,
+    shape: const RoundedRectangleBorder(borderRadius: cardRadius),
+    leading: Icon(icon),
+    title: Text(title),
+    trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+  );
 }
 
 /// Attach, view or remove a receipt photo.
@@ -528,22 +634,15 @@ class _ReceiptField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasPhoto = stored != null || picked != null;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
       child: Row(
         children: [
           if (hasPhoto)
-            ReceiptThumbnail(name: stored, path: picked, size: 56)
+            ReceiptThumbnail(name: stored, path: picked, size: 40)
           else
-            const Padding(
-              padding: EdgeInsets.all(4),
-              child: Icon(Icons.receipt_long),
-            ),
-          const SizedBox(width: 12),
+            const Icon(Icons.receipt_long_outlined),
+          const SizedBox(width: 16),
           Expanded(
             child: Text(
               scanning
@@ -575,51 +674,134 @@ class _ReceiptField extends StatelessWidget {
   }
 }
 
-/// Previously used categories; tapping one fills in its name and color.
+/// Previously used categories, then common presets, as a grid of icon
+/// tiles; tapping one fills in its name and color.
 class _CategorySuggestions extends StatelessWidget {
   final void Function(String name, int color) onSelected;
   final bool income;
+  final String selected;
+  final bool expanded;
+  final VoidCallback onToggle;
 
-  const _CategorySuggestions({required this.onSelected, required this.income});
+  /// Tiles shown before "Tümü": two rows of four.
+  static const _collapsed = 8;
+
+  const _CategorySuggestions({
+    required this.onSelected,
+    required this.income,
+    required this.selected,
+    required this.expanded,
+    required this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final known = context.watch<ExpenseProvider>().knownCategories(
+    // Read, not watch: the list need not follow live data while typing.
+    final known = context.read<ExpenseProvider>().knownCategories(
       income: income,
     );
     final lower = {for (final k in known.keys) k.toLowerCase()};
     // Common categories and popular subscriptions follow the user's own.
-    final categories = {
+    final all = {
       ...known,
       for (final (name, color)
           in income
               ? incomePresets
               : [...categoryPresets, ...subscriptionPresets])
         if (!lower.contains(name.toLowerCase())) name: color,
-    };
-    if (categories.isEmpty) return const SizedBox.shrink();
+    }.entries.toList();
+    if (all.isEmpty) return const SizedBox.shrink();
+    final shown = expanded ? all : all.take(_collapsed).toList();
+    final accent = Theme.of(context).colorScheme.secondary;
+    final selectedKey = selected.toLowerCase();
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: SizedBox(
-        height: 36,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          children: [
-            for (final entry in categories.entries)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ActionChip(
-                  avatar: CategoryTile(
-                    category: entry.key,
-                    color: entry.value,
-                    size: 22,
-                  ),
-                  label: Text(entry.key),
-                  onPressed: () => onSelected(entry.key, entry.value),
+      child: Column(
+        children: [
+          GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.95,
+            children: [
+              for (final entry in shown)
+                _CategoryChoice(
+                  name: entry.key,
+                  color: entry.value,
+                  selected: entry.key.toLowerCase() == selectedKey,
+                  accent: accent,
+                  onTap: () => onSelected(entry.key, entry.value),
                 ),
-              ),
-          ],
+            ],
+          ),
+          if (all.length > _collapsed)
+            TextButton(
+              onPressed: onToggle,
+              child: Text(expanded ? 'Daha az' : 'Tümü (${all.length})'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryChoice extends StatelessWidget {
+  final String name;
+  final int color;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  const _CategoryChoice({
+    required this.name,
+    required this.color,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: Material(
+        color: Theme.of(context).cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? accent : Colors.transparent,
+            width: 1.5,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CategoryTile(category: name, color: color, size: 34),
+                const SizedBox(height: 6),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

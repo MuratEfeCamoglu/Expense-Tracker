@@ -29,7 +29,7 @@ class ExpenseItem extends StatelessWidget {
     final textColor = isDarkMode ? Colors.white : Colors.black;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 25.0, vertical: 5),
       child: Slidable(
         endActionPane: ActionPane(
           motion: const StretchMotion(),
@@ -55,7 +55,7 @@ class ExpenseItem extends StatelessWidget {
             onTap: onEdit == null ? null : () => onEdit!(context),
             child: Container(
               decoration: cardDecoration(context),
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
                   CategoryAvatar(expense: expense),
@@ -227,11 +227,7 @@ class CategoryTile extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.32),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [tint.withValues(alpha: 0.28), tint.withValues(alpha: 0.12)],
-        ),
+        color: tint.withValues(alpha: 0.15),
       ),
       child: ExcludeSemantics(child: glyph),
     );

@@ -2,6 +2,7 @@ import 'package:expense_tracker/models/expense.dart';
 import 'package:expense_tracker/models/recurring.dart';
 import 'package:expense_tracker/models/savings_goal.dart';
 import 'package:expense_tracker/providers/expense_provider.dart';
+import 'package:expense_tracker/screens/add_expense_page.dart';
 import 'package:expense_tracker/screens/main_shell.dart';
 import 'package:expense_tracker/utils/backup.dart';
 import 'package:expense_tracker/utils/category_icons.dart';
@@ -127,21 +128,21 @@ void main() {
 
   test('categoryStyle finds services and generic categories', () {
     expect(categoryStyle('YouTube Premium')!.brandColor, 0xFFFF0000);
-    expect(categoryStyle('spotify')!.icon, Icons.graphic_eq);
-    expect(categoryStyle('Claude Pro')!.icon, Icons.auto_awesome);
-    expect(categoryStyle('MARKET')!.icon, Icons.shopping_cart);
-    expect(categoryStyle('Akaryakıt')!.icon, Icons.local_gas_station);
-    expect(categoryStyle('İLAÇ')!.icon, Icons.local_hospital);
-    expect(categoryStyle('Su faturası')!.icon, Icons.water_drop);
-    expect(categoryStyle('Kira geliri')!.icon, Icons.home_work);
+    expect(categoryStyle('spotify')!.icon, Icons.graphic_eq_rounded);
+    expect(categoryStyle('Claude Pro')!.icon, Icons.auto_awesome_rounded);
+    expect(categoryStyle('MARKET')!.icon, Icons.shopping_cart_rounded);
+    expect(categoryStyle('Akaryakıt')!.icon, Icons.local_gas_station_rounded);
+    expect(categoryStyle('İLAÇ')!.icon, Icons.local_hospital_rounded);
+    expect(categoryStyle('Su faturası')!.icon, Icons.water_drop_rounded);
+    expect(categoryStyle('Kira geliri')!.icon, Icons.home_work_rounded);
     // Short keywords only match whole words.
-    expect(categoryStyle('Sushi')?.icon, isNot(Icons.water_drop));
+    expect(categoryStyle('Sushi')?.icon, isNot(Icons.water_drop_rounded));
     expect(categoryStyle('Xyz'), isNull);
     // Order matters: these would otherwise hit an earlier, broader rule.
-    expect(categoryStyle('Oyuncak')!.icon, Icons.toys);
-    expect(categoryStyle('Harçlık')!.icon, Icons.savings);
-    expect(categoryStyle('Ev eşyası')!.icon, Icons.weekend);
-    expect(categoryStyle('Pastane')!.icon, Icons.bakery_dining);
+    expect(categoryStyle('Oyuncak')!.icon, Icons.toys_rounded);
+    expect(categoryStyle('Harçlık')!.icon, Icons.savings_rounded);
+    expect(categoryStyle('Ev eşyası')!.icon, Icons.weekend_rounded);
+    expect(categoryStyle('Pastane')!.icon, Icons.bakery_dining_rounded);
   });
 
   test('every preset category gets an icon', () {
@@ -269,5 +270,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Tatil'), findsOneWidget);
     expect(find.text('Henüz tasarruf hedefi yok'), findsNothing);
+  });
+
+  testWidgets('home and add page fit a small phone without overflow', (
+    tester,
+  ) async {
+    await initializeDateFormatting('tr_TR');
+    final previousLocale = Intl.defaultLocale;
+    Intl.defaultLocale = 'tr_TR';
+    addTearDown(() => Intl.defaultLocale = previousLocale);
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => ExpenseProvider(),
+        child: const MaterialApp(home: MainShell()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Önceki ay'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Kayıt ekle'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AddExpensePage), findsOneWidget);
+    // The keyboard waits for the page transition, then takes the amount.
+    expect(
+      tester
+          .widget<TextField>(find.byType(TextField).first)
+          .focusNode!
+          .hasFocus,
+      isTrue,
+    );
+    await tester.tap(find.textContaining('Tümü'));
+    await tester.pumpAndSettle();
+    // Overflow would have thrown a FlutterError and failed the test.
+    expect(tester.takeException(), isNull);
   });
 }

@@ -60,12 +60,13 @@ class _HomePageState extends State<HomePage> {
 
           return CustomScrollView(
             slivers: [
-              // Custom App Bar / Header
+              // Fixed-height bar: nothing scales or collapses, so the month
+              // switcher never collides with the icons or overflows.
               SliverAppBar(
-                expandedHeight: 120,
-                floating: true,
                 pinned: true,
+                centerTitle: true,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                surfaceTintColor: Colors.transparent,
                 leading: IconButton(
                   icon: const Icon(Icons.settings_outlined),
                   tooltip: 'Ayarlar',
@@ -73,6 +74,10 @@ class _HomePageState extends State<HomePage> {
                     context,
                     MaterialPageRoute(builder: (_) => const SettingsPage()),
                   ),
+                ),
+                title: _MonthSwitcher(
+                  date: selectedDate,
+                  onChanged: provider.updateSelectedMonth,
                 ),
                 actions: [
                   IconButton(
@@ -92,112 +97,13 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ],
-                flexibleSpace: FlexibleSpaceBar(
-                  centerTitle: true,
-                  titlePadding: const EdgeInsets.only(bottom: 16),
-                  title: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AnimatedMoney(
-                        total,
-                        style: TextStyle(
-                          color: Theme.of(
-                            context,
-                          ).appBarTheme.titleTextStyle?.color,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 24,
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Önceki ay',
-                            icon: const Icon(Icons.chevron_left),
-                            onPressed: () => provider.updateSelectedMonth(
-                              DateTime(
-                                selectedDate.year,
-                                selectedDate.month - 1,
-                              ),
-                            ),
-                          ),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 250),
-                            transitionBuilder: (child, animation) =>
-                                FadeTransition(
-                                  opacity: animation,
-                                  child: ScaleTransition(
-                                    scale: Tween(
-                                      begin: 0.85,
-                                      end: 1.0,
-                                    ).animate(animation),
-                                    child: child,
-                                  ),
-                                ),
-                            child: Text(
-                              upperTr(
-                                DateFormat('MMMM yyyy').format(selectedDate),
-                              ),
-                              key: ValueKey(monthId),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.5,
-                                color: Theme.of(
-                                  context,
-                                ).textTheme.bodyMedium?.color,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Sonraki ay',
-                            icon: const Icon(Icons.chevron_right),
-                            onPressed: () => provider.updateSelectedMonth(
-                              DateTime(
-                                selectedDate.year,
-                                selectedDate.month + 1,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(25, 8, 25, 8),
+                  child: _MonthTotal(total: total, previous: prevTotal),
                 ),
               ),
-
-              if (prevTotal > 0)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(25, 8, 25, 0),
-                    child: enter(
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: cardDecoration(context),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Geçen aya göre',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.color
-                                    ?.withValues(alpha: 0.7),
-                              ),
-                            ),
-                            const Spacer(),
-                            ChangeText(current: total, previous: prevTotal),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               if (income > 0)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -345,6 +251,99 @@ class _HomePageState extends State<HomePage> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Compact previous/next month control that fits the toolbar.
+class _MonthSwitcher extends StatelessWidget {
+  final DateTime date;
+  final ValueChanged<DateTime> onChanged;
+
+  const _MonthSwitcher({required this.date, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget arrow(IconData icon, String tip, int delta) => IconButton(
+      tooltip: tip,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 20),
+      onPressed: () => onChanged(DateTime(date.year, date.month + delta)),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        arrow(Icons.chevron_left_rounded, 'Önceki ay', -1),
+        Flexible(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            transitionBuilder: (child, animation) =>
+                FadeTransition(opacity: animation, child: child),
+            child: FittedBox(
+              key: ValueKey('${date.year}-${date.month}'),
+              fit: BoxFit.scaleDown,
+              child: Text(
+                upperTr(DateFormat('MMMM yyyy').format(date)),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+        arrow(Icons.chevron_right_rounded, 'Sonraki ay', 1),
+      ],
+    );
+  }
+}
+
+/// The month's spending, sized to fit, with the change from last month.
+class _MonthTotal extends StatelessWidget {
+  final double total;
+  final double previous;
+
+  const _MonthTotal({required this.total, required this.previous});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          'Bu ay harcanan',
+          style: TextStyle(fontSize: 13, color: mutedColor(context)),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: AnimatedMoney(
+            total,
+            style: TextStyle(
+              fontSize: 34,
+              height: 1.1,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+        ),
+        if (previous > 0) ...[
+          const SizedBox(height: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Geçen aya göre ',
+                style: TextStyle(fontSize: 12, color: mutedColor(context)),
+              ),
+              ChangeText(current: total, previous: previous),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

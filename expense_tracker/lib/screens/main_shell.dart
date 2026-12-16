@@ -1,6 +1,5 @@
 import 'dart:ui';
 
-import 'package:animations/animations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -86,8 +85,8 @@ class _MainShellState extends State<MainShell> {
   }
 }
 
-/// Round add button in the middle of the tab bar: grows into the add page
-/// on tap, opens quick add on long press.
+/// Round add button in the middle of the tab bar: opens the add page on
+/// tap, quick add on long press.
 class _AddButton extends StatefulWidget {
   const _AddButton();
 
@@ -134,22 +133,22 @@ class _AddButtonState extends State<_AddButton> {
                   ),
                 ],
               ),
-              // Container transform: the button grows into the add page.
-              child: OpenContainer(
-                transitionDuration: const Duration(milliseconds: 450),
-                closedShape: const CircleBorder(),
-                closedElevation: 0,
-                closedColor: accent,
-                openColor: theme.scaffoldBackgroundColor,
-                middleColor: theme.scaffoldBackgroundColor,
-                openBuilder: (context, _) => AddExpensePage(
-                  initialDate: context.read<ExpenseProvider>().selectedDate,
-                ),
-                closedBuilder: (context, open) => InkWell(
+              child: Material(
+                color: accent,
+                shape: const CircleBorder(),
+                child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: () {
                     HapticFeedback.lightImpact();
-                    open();
+                    Navigator.of(context).push(
+                      addEntryRoute(
+                        AddExpensePage(
+                          initialDate: context
+                              .read<ExpenseProvider>()
+                              .selectedDate,
+                        ),
+                      ),
+                    );
                   },
                   child: SizedBox.square(
                     dimension: size,
@@ -279,7 +278,7 @@ class _FloatingTabBar extends StatelessWidget {
                 height: _barHeight,
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: (dark ? const Color(0xFF2C2C2E) : Colors.white)
+                  color: (dark ? const Color(0xFF1E1E21) : Colors.white)
                       .withValues(alpha: dark ? 0.78 : 0.82),
                   borderRadius: BorderRadius.circular(_barHeight / 2),
                   border: Border.all(
