@@ -8,6 +8,7 @@ import 'package:expense_tracker/utils/backup.dart';
 import 'package:expense_tracker/utils/category_icons.dart';
 import 'package:expense_tracker/utils/format.dart';
 import 'package:expense_tracker/utils/planning.dart';
+import 'package:expense_tracker/widgets/spending_calendar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -58,6 +59,50 @@ void main() {
       entry(30000, DateTime(2026, 4, 1), income: true),
       entry(999, DateTime(2026, 3, 2)),
     ];
+
+    test('totals spending per day and per calendar week', () {
+      // April 2026 starts on a Wednesday: rows are 1-5, 6-12, ... 27-30.
+      final days = dailySpending([
+        entry(100, DateTime(2026, 4, 1)),
+        entry(50, DateTime(2026, 4, 1, 18)),
+        entry(999, DateTime(2026, 4, 2), income: true),
+        entry(20, DateTime(2026, 4, 6)),
+        entry(30, DateTime(2026, 4, 30)),
+        entry(77, DateTime(2026, 5, 1)),
+      ], month);
+      expect(days.length, 30);
+      expect(days[0], 150);
+      expect(days[1], 0);
+      expect(days[5], 20);
+      expect(firstWeekdayOffset(month), 2);
+      expect(weeklySpending(days, month), [150, 20, 0, 0, 30]);
+    });
+
+    testWidgets('spending calendar shows day and week totals', (tester) async {
+      await initializeDateFormatting('tr_TR');
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final days = List<double>.filled(30, 0)
+        ..[0] = 150
+        ..[5] = 20;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SpendingCalendar(month: month, days: days),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Hafta'), findsOneWidget);
+      await tester.tap(find.text('6'));
+      await tester.pump();
+      expect(find.textContaining(formatMoney(20)), findsOneWidget);
+      await tester.tap(find.text('1.'));
+      await tester.pump();
+      expect(find.textContaining('1–5'), findsOneWidget);
+      expect(find.textContaining(formatMoney(150)), findsOneWidget);
+    });
 
     test('spreads the budget left over the remaining days', () {
       final plan = monthPlan(

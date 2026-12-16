@@ -8,6 +8,7 @@ import '../widgets/app_card.dart';
 import '../widgets/budget_card.dart';
 import '../widgets/expense_item.dart';
 import '../widgets/motion.dart';
+import '../widgets/spending_calendar.dart';
 import 'category_budgets_page.dart';
 import 'recurring_page.dart';
 import 'settings_page.dart';
@@ -20,6 +21,7 @@ class PlanningPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<ExpenseProvider>();
     final now = DateTime.now();
+    final shown = provider.selectedDate;
     final plan = monthPlan(
       entries: provider.entriesForMonth(now.month, now.year),
       month: now,
@@ -161,6 +163,23 @@ class PlanningPage extends StatelessWidget {
               _GoalsNeedCard(need: goalsNeed, planned: plan.plannedSavings),
             ),
           ],
+          // Follows the month picked on the home page.
+          SectionTitle(
+            'Harcama takvimi',
+            trailing: Text(
+              DateFormat('MMMM yyyy').format(shown),
+              style: TextStyle(fontSize: 13, color: mutedColor(context)),
+            ),
+          ),
+          enter(
+            SpendingCalendar(
+              month: shown,
+              days: dailySpending(
+                provider.entriesForMonth(shown.month, shown.year),
+                shown,
+              ),
+            ),
+          ),
           SectionTitle(
             'Yaklaşan ödemeler',
             trailing: TextButton(

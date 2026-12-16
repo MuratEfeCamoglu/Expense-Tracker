@@ -111,3 +111,32 @@ List<({String category, double amount, int color})> categoryTotals(
       (category: key, amount: value, color: colors[key]!),
   ]..sort((a, b) => b.amount.compareTo(a.amount));
 }
+
+/// Expense total of each day of [month]; index 0 is the 1st.
+List<double> dailySpending(Iterable<Expense> entries, DateTime month) {
+  final days = List<double>.filled(
+    DateTime(month.year, month.month + 1, 0).day,
+    0,
+  );
+  for (final e in entries) {
+    if (e.isIncome) continue;
+    if (e.date.year != month.year || e.date.month != month.month) continue;
+    days[e.date.day - 1] += e.amount;
+  }
+  return days;
+}
+
+/// Weekday column (0 = Monday) of the 1st of [month].
+int firstWeekdayOffset(DateTime month) =>
+    DateTime(month.year, month.month).weekday - 1;
+
+/// [days] summed per Monday-to-Sunday calendar row of [month]; the first and
+/// last rows hold only the days that fall inside the month.
+List<double> weeklySpending(List<double> days, DateTime month) {
+  final offset = firstWeekdayOffset(month);
+  final weeks = List<double>.filled((offset + days.length + 6) ~/ 7, 0);
+  for (var i = 0; i < days.length; i++) {
+    weeks[(offset + i) ~/ 7] += days[i];
+  }
+  return weeks;
+}
